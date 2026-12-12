@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DownloadAppSelector } from "@/components/download-app-selector";
-import { PageHero, Section, SectionHeading } from "@/components/ui";
+import { PageHero, Section } from "@/components/ui";
 import { APP_DOWNLOAD, SCHOOL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -38,21 +38,24 @@ export default function DownloadPage() {
       <PageHero
         breadcrumb="Download App"
         title="Download Mobile Application"
-        subtitle={`Choose your platform below to download the official ${SCHOOL.shortName} app for Android or iOS, or open it from Google Play Store and Apple App Store.`}
+        subtitle={`Get the official ${SCHOOL.shortName} app for Android or iOS in one tap.`}
       />
 
-      <Section>
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <SectionHeading
-            eyebrow="Choose Platform"
-            title="Android, iOS, Play Store or App Store"
-            align="left"
-            description="Select how you would like to install the De-Paul Senior Secondary School application on your device."
-          />
+      <Section className="py-8 sm:py-12">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-600">
+              One-Tap Download
+            </p>
+            <h2 className="mt-1 text-xl font-extrabold uppercase tracking-tight text-navy-900 sm:text-2xl">
+              Choose Your Platform
+            </h2>
+          </div>
 
-          <div className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-navy-50 px-4 py-2 text-xs font-bold text-navy-800 ring-1 ring-navy-200 sm:self-auto">
+          <div className="inline-flex shrink-0 items-center gap-2 self-start rounded-full bg-navy-50 px-3.5 py-1.5 text-xs font-bold text-navy-800 ring-1 ring-navy-200 sm:self-auto">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            App Version v{APP_DOWNLOAD.version}
+            v{APP_DOWNLOAD.version}
+            {apk.available ? ` · ${apk.sizeLabel}` : ""}
           </div>
         </div>
 
@@ -61,19 +64,18 @@ export default function DownloadPage() {
           apkSizeLabel={apk.sizeLabel}
         />
 
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-200 bg-gold-50 p-6">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gold-200 bg-gold-50 p-4 sm:p-5">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-gold-700">
-              Need Assistance?
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gold-700">
+              Need Installation Help?
             </p>
-            <p className="mt-1 text-sm font-semibold text-navy-900">
-              Having trouble installing the app on your phone? Contact the school
-              helpdesk at {SCHOOL.phone} or {SCHOOL.email}.
+            <p className="mt-0.5 text-xs font-semibold text-navy-900 sm:text-sm">
+              Contact the school helpdesk at {SCHOOL.phone} or {SCHOOL.email}.
             </p>
           </div>
           <Link
             href="/"
-            className="rounded-xl bg-navy-800 px-5 py-3 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-navy-700"
+            className="rounded-xl bg-navy-800 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition hover:bg-navy-700"
           >
             ← Back to Home
           </Link>
