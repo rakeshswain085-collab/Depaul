@@ -17,6 +17,16 @@ export const SCHOOL = {
     "De-Paul Senior Secondary School, Rankanath Vihar, College Square, Nuagam, Asika, Ganjam, Odisha 761111",
 } as const;
 
+export const APP_DOWNLOAD = {
+  appName: "De-Paul School, Asika",
+  version: "1.0.0",
+  androidApkPath: "/downloads/depaul-school.apk",
+  androidApkFileName: "DePaul-School-Asika.apk",
+  playStoreUrl: process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim() || "",
+  appStoreUrl: process.env.NEXT_PUBLIC_APP_STORE_URL?.trim() || "",
+  iosDirectUrl: process.env.NEXT_PUBLIC_IOS_DOWNLOAD_URL?.trim() || "",
+} as const;
+
 export const OPENING_HOURS = [
   { days: "Monday – Friday", hours: "9:30 AM – 3:30 PM" },
   { days: "Saturday", hours: "9:30 AM – 1:30 PM" },
@@ -49,6 +59,7 @@ export const UTILITY_LINKS = [
   { href: "/affiliation", label: "Affiliation" },
   { href: "/mandatory-disclosure", label: "Mandatory Disclosure" },
   { href: "/book-list", label: "Book List 2026-27" },
+  { href: "/download", label: "Download App" },
 ] as const;
 
 export const ACADEMICS = [

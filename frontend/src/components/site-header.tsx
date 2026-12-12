@@ -94,6 +94,14 @@ export function SiteHeader() {
               </span>
               Magazine
             </a>
+
+            <Link
+              href="/download"
+              className="inline-flex items-center gap-1 rounded-full bg-gold-400 px-2.5 py-0.5 font-bold text-navy-900 transition-colors hover:bg-gold-300"
+            >
+              <span aria-hidden="true">⬇</span>
+              Download App
+            </Link>
           </div>
         </div>
       </div>
@@ -189,15 +197,33 @@ export function SiteHeader() {
 
           {/* Additional navigation links */}
           <li className="ml-auto flex shrink-0 items-center gap-1">
-            {UTILITY_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="block whitespace-nowrap px-3 py-3 text-sm font-semibold text-navy-200 transition-colors hover:text-gold-300"
-              >
-                {link.label}
-              </Link>
-            ))}
+            {UTILITY_LINKS.map((link) => {
+              const active =
+                pathname === link.href || pathname.startsWith(`${link.href}/`);
+              const isDownload = link.href === "/download";
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={
+                    isDownload
+                      ? `ml-1 block whitespace-nowrap rounded-md px-3 py-2 text-sm font-bold transition-colors ${
+                          active
+                            ? "bg-gold-400 text-navy-900"
+                            : "bg-gold-400/15 text-gold-300 ring-1 ring-gold-400/40 hover:bg-gold-400 hover:text-navy-900"
+                        }`
+                      : `block whitespace-nowrap px-3 py-3 text-sm font-semibold transition-colors ${
+                          active
+                            ? "text-gold-300"
+                            : "text-navy-200 hover:text-gold-300"
+                        }`
+                  }
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </li>
         </ul>
 

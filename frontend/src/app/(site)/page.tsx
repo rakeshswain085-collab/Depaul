@@ -1032,6 +1032,63 @@ className="h-auto w-full max-w-[115px] object-contain"
         </div>
       </Section>
 
+      {/* ---------------- DOWNLOAD MOBILE APPLICATION ---------------- */}
+      <Section id="download-app" className="bg-slate-50">
+        <Link
+          href="/download"
+          className="group relative block overflow-hidden rounded-3xl bg-gradient-to-br from-navy-900 via-navy-800 to-navy-900 p-6 text-white shadow-xl ring-1 ring-navy-700 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl sm:p-10"
+        >
+          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-gold-400/15 blur-3xl transition-transform duration-500 group-hover:scale-125" />
+          <div className="relative grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-center">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-gold-400/15 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-300 ring-1 ring-gold-400/40">
+                Official Mobile App
+              </span>
+              <h2 className="mt-3 text-2xl font-extrabold uppercase tracking-tight text-white sm:text-3xl">
+                Download {SCHOOL.shortName} Application
+              </h2>
+              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-navy-200 sm:text-base">
+                Access live school notices, exam results, events calendar, photo
+                gallery, faculty directory, and admission enquiries on your mobile
+                phone. Choose Android APK, iOS, Google Play Store, or Apple App
+                Store.
+              </p>
+
+              <div className="mt-5 flex flex-wrap gap-2.5 text-xs font-bold">
+                <span className="rounded-lg bg-white/10 px-3 py-1.5 text-white ring-1 ring-white/20">
+                  Android (APK)
+                </span>
+                <span className="rounded-lg bg-white/10 px-3 py-1.5 text-white ring-1 ring-white/20">
+                  Google Play Store
+                </span>
+                <span className="rounded-lg bg-white/10 px-3 py-1.5 text-white ring-1 ring-white/20">
+                  iOS (iPhone &amp; iPad)
+                </span>
+                <span className="rounded-lg bg-white/10 px-3 py-1.5 text-white ring-1 ring-white/20">
+                  Apple App Store
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-start gap-3 lg:items-end">
+              <span className="inline-flex items-center gap-3 rounded-2xl bg-gold-400 px-6 py-4 text-sm font-extrabold uppercase tracking-wider text-navy-900 shadow-lg transition-all duration-300 group-hover:bg-gold-300">
+                <span>⬇</span>
+                <span>Download Application</span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-300 group-hover:translate-x-1"
+                >
+                  →
+                </span>
+              </span>
+              <span className="text-xs font-medium text-navy-200">
+                Tap to choose Android, iOS, Play Store or App Store
+              </span>
+            </div>
+          </div>
+        </Link>
+      </Section>
+
       {/* ---------------- CONTACT ---------------- */}
       <Section id="contact" className="bg-navy-900">
         <SectionHeading

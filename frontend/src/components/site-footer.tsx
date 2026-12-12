@@ -52,6 +52,12 @@ export function SiteFooter() {
             >
               📍 Google Maps
             </a>
+            <Link
+              href="/download"
+              className="rounded-full bg-white/10 px-4 py-2 text-xs font-semibold text-white ring-1 ring-white/25 transition hover:bg-gold-400 hover:text-navy-900"
+            >
+              📱 Download App
+            </Link>
           </div>
         </div>
 
