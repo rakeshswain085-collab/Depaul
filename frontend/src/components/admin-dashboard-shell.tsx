@@ -130,6 +130,37 @@ export function AdminDashboardShell({
               </Link>
             );
           })}
+
+          {admin.role === "superadmin" && (
+            <>
+              <Link
+                href="/admin/dashboard/admins"
+                prefetch={false}
+                onClick={() => handleNavClick("/admin/dashboard/admins")}
+                className={`rounded-lg px-3 py-2 text-sm transition ${
+                  activePathname === "/admin/dashboard/admins" ||
+                  activePathname.startsWith("/admin/dashboard/admins/")
+                    ? "bg-amber-400 font-semibold text-slate-950"
+                    : "text-amber-200 hover:bg-slate-800 hover:text-white"
+                }`}
+              >
+                Manage Admins &amp; Tasks
+              </Link>
+              <Link
+                href="/admin/dashboard/security"
+                prefetch={false}
+                onClick={() => handleNavClick("/admin/dashboard/security")}
+                className={`rounded-lg px-3 py-2 text-sm transition ${
+                  activePathname === "/admin/dashboard/security" ||
+                  activePathname.startsWith("/admin/dashboard/security/")
+                    ? "bg-amber-400 font-semibold text-slate-950"
+                    : "text-emerald-300 hover:bg-slate-800 hover:text-white"
+                }`}
+              >
+                Security &amp; Breach Check
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="mt-6 space-y-2 border-t border-slate-800 pt-4">
