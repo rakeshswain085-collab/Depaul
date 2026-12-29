@@ -6,6 +6,7 @@ import { modules, can, defaults } from "@/lib/operations";
 import { query } from "@/lib/database";
 import { records } from "./data";
 import { save } from "./actions";
+import { StaffCreateForm } from "./staff-create-form";
 const choices: Record<string, string[]> = {
   admissions: ["Open", "Closed"],
   role: Object.keys(defaults),
@@ -167,25 +168,6 @@ export default async function Operations({
               </label>
             );
           })}
-        {k === "staff" && action === "create" && a.role === "superadmin" && (
-          <fieldset className="flex flex-wrap gap-3 rounded border p-3">
-            <legend>Staff login</legend>
-            <label className="flex items-center gap-2">
-              <input name="create_login" type="checkbox" />
-              Create a login account with this profile
-            </label>
-            <label className="grid gap-1">
-              Assigned role
-              <select name="role">
-                {Object.keys(defaults).map((role) => <option key={role}>{role}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              Temporary password
-              <input name="password" type="password" minLength={14} maxLength={72} autoComplete="new-password" />
-            </label>
-          </fieldset>
-        )}
         {k === "admins" && (
           <fieldset className="flex flex-wrap gap-2">
             {"enquiries.view enquiries.edit enquiries.export staff.view staff.edit staff.create staff.assign staff.export settings.view settings.create settings.publish accounts.view accounts.export security.view security.edit audit.view monitor.view finance.view backup.view"
@@ -318,7 +300,14 @@ export default async function Operations({
               ))}
           </form>
         )}
-        {["staff", "admins", "settings"].includes(k) &&
+        {k === "staff" && writable && can(a, k, "create") && (
+          <StaffCreateForm
+            canCreateLogin={a.role === "superadmin" && !a.flags.includes("registration")}
+            roles={Object.keys(defaults).sort()}
+            managers={staff.map(({ id, name }) => ({ id, name }))}
+          />
+        )}
+        {["admins", "settings"].includes(k) &&
           form(
             "create",
             k === "settings" ? "Save draft" : "Create",
