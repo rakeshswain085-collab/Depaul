@@ -44,7 +44,7 @@ const dashboardItems = [
   {
     title: "Admission Enquiries",
     description: "Review enquiries submitted by parents.",
-    href: "/operations?m=enquiries",
+    href: "/admin/dashboard/enquiries",
   },
   {
     title: "Website Settings",
