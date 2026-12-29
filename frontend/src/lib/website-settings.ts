@@ -253,13 +253,13 @@ export const getSchoolLogoMetadataUrl = cache(async (): Promise<string> => {
     const rows = await getSiteImageRows();
     const row = rows.find((item) => item.slot === "schoolLogo");
     if (!row?.storagePath) {
-      return "/favicon.svg";
+      return "/images/school-logo.png";
     }
     const baseUrl = publicStorageUrl("site-images", row.storagePath);
     const version = new Date(row.updatedAt).getTime();
     return Number.isFinite(version) ? `${baseUrl}?v=${version}` : baseUrl;
   } catch {
-    return "/favicon.svg";
+    return "/images/school-logo.png";
   }
 });
 
