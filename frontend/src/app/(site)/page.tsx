@@ -231,7 +231,7 @@ export default async function HomePage() {
                   src={logo.imageUrl}
                   alt={logo.title}
                   title={logo.title}
-                  className="h-7 w-auto max-w-[78px] shrink-0 object-contain"
+                  className="h-9 w-auto max-w-[96px] shrink-0 object-contain"
                 />
               ))}
           </div>

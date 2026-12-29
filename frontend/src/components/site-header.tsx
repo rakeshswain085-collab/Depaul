@@ -249,7 +249,7 @@ export function SiteHeader() {
                       src={logo.imageUrl}
                       alt={logo.title}
                       title={logo.title}
-                      className="h-10 w-auto max-w-[105px] object-contain transition-transform duration-200 hover:scale-105 lg:h-11 lg:max-w-[120px] xl:h-12 xl:max-w-[130px]"
+                      className="h-11 w-auto max-w-[120px] object-contain transition-transform duration-200 hover:scale-105 lg:h-12 lg:max-w-[135px] xl:h-14 xl:max-w-[150px]"
                     />
                   );
 
