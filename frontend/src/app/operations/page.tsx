@@ -217,19 +217,7 @@ export default async function Operations({
     await destroyAdminSession();
     redirect("/admin/login");
   }
-  const extraLinks = !a.legacy
-    ? Object.entries(modules)
-        .filter(([x]) => can(a, x))
-        .map(([x, title]) => ({
-          title:
-            x === "settings"
-              ? "Publishing History"
-              : x === "enquiries"
-                ? "Enquiry Follow-ups"
-                : title,
-          href: "/operations?m=" + x,
-        }))
-    : [];
+  const extraLinks: { title: string; href: string }[] = [];
   const qs = "?m=" + k + "&q=" + encodeURIComponent(q);
   return (
     <AdminDashboardShell
