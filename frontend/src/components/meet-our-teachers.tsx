@@ -51,13 +51,19 @@ export default function MeetOurTeachers() {
   const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
     const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const updatePreference = () => setReduceMotion(mediaQuery.matches);
 
     updatePreference();
-    mediaQuery.addEventListener("change", updatePreference);
-
-    return () => mediaQuery.removeEventListener("change", updatePreference);
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", updatePreference);
+      return () => mediaQuery.removeEventListener("change", updatePreference);
+    }
+    mediaQuery.addListener(updatePreference);
+    return () => mediaQuery.removeListener(updatePreference);
   }, []);
 
   useEffect(() => {
@@ -164,7 +170,7 @@ export default function MeetOurTeachers() {
   return (
     <section
       id="teachers"
-      className="relative isolate overflow-hidden bg-[#f4f7fb] py-16 sm:py-20"
+      className="relative isolate overflow-hidden bg-white py-8 sm:py-16 lg:py-20"
     >
       {/* Subtle animated background */}
       {!reduceMotion && (
@@ -179,7 +185,7 @@ export default function MeetOurTeachers() {
               repeat: Infinity,
               ease: "easeInOut",
             }}
-            className="absolute -right-16 top-8 h-48 w-48 rounded-full bg-amber-200/25 blur-3xl sm:h-64 sm:w-64"
+            className="absolute -right-16 top-8 h-48 w-48 rounded-full bg-gold-100/50 blur-3xl sm:h-64 sm:w-64"
           />
 
           <motion.div
@@ -189,43 +195,41 @@ export default function MeetOurTeachers() {
               repeat: Infinity,
               ease: "easeInOut",
             }}
-            className="absolute -left-16 bottom-8 h-48 w-48 rounded-full bg-slate-200/50 blur-3xl sm:h-64 sm:w-64"
+            className="absolute -left-16 bottom-8 h-48 w-48 rounded-full bg-navy-50/70 blur-3xl sm:h-64 sm:w-64"
           />
         </div>
       )}
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-3.5 sm:px-6 lg:px-8 xl:max-w-[1440px] xl:px-10 2xl:max-w-[1600px] 2xl:px-12">
         {/* Section heading */}
         <motion.div
           {...reveal}
           transition={{ duration: 0.65, ease: easeOut }}
           className="mx-auto max-w-2xl text-center"
         >
-          <div className="mb-4 inline-flex items-center gap-3">
-            <span className="h-px w-7 bg-amber-500" />
-            <p className="text-xs font-extrabold uppercase tracking-[0.24em] text-amber-600">
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-gold-50 px-3 py-0.5 ring-1 ring-gold-200 sm:mb-3 sm:px-3.5 sm:py-1">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-gold-700 sm:text-[11px]">
               Our Faculty
             </p>
-            <span className="h-px w-7 bg-amber-500" />
           </div>
 
-          <h2 className="font-serif text-3xl font-extrabold tracking-tight text-[#10264b] sm:text-4xl lg:text-5xl">
+          <h2 className="font-serif text-2xl font-extrabold tracking-tight text-navy-900 sm:text-4xl lg:text-5xl">
             Meet Our Teachers
           </h2>
 
           <motion.div
             initial={reduceMotion ? false : { width: 20 }}
-            whileInView={reduceMotion ? {} : { width: 58 }}
+            whileInView={reduceMotion ? {} : { width: 64 }}
             viewport={{ once: true }}
             transition={{
               duration: 0.65,
               delay: 0.15,
               ease: easeOut,
             }}
-            className="mx-auto mt-4 h-1 rounded-full bg-amber-400"
+            className="mx-auto mt-2.5 h-1 rounded-full bg-gradient-to-r from-gold-400 to-gold-500 sm:mt-4"
           />
 
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">
+          <p className="mx-auto mt-2.5 max-w-2xl text-xs leading-5 text-slate-600 sm:mt-4 sm:text-base sm:leading-7">
             Meet the dedicated educators who guide, inspire, and support
             our students every day.
           </p>
@@ -235,7 +239,7 @@ export default function MeetOurTeachers() {
         <div
           role="tablist"
           aria-label="Teacher categories"
-          className="mx-auto mt-9 grid max-w-xl grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+          className="mx-auto mt-5 grid max-w-xl grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50/80 p-1 shadow-sm sm:mt-9 sm:p-1.5"
         >
           {CATEGORIES.map((category) => {
             const selected = activeCategory === category;
@@ -252,10 +256,10 @@ export default function MeetOurTeachers() {
                 aria-selected={selected}
                 aria-controls="teacher-panel"
                 onClick={() => setActiveCategory(category)}
-                className={`relative min-w-0 rounded-xl px-2 py-3 text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 sm:px-3 ${
+                className={`relative min-w-0 rounded-xl px-2 py-3 text-center transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 sm:px-3 ${
                   selected
                     ? "text-white"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-[#10264b]"
+                    : "text-slate-600 hover:bg-white hover:text-navy-900"
                 }`}
               >
                 {selected && (
@@ -266,7 +270,7 @@ export default function MeetOurTeachers() {
                       stiffness: 350,
                       damping: 30,
                     }}
-                    className="absolute inset-0 rounded-xl bg-[#10264b] shadow-md"
+                    className="absolute inset-0 rounded-xl bg-navy-900 shadow-md"
                   />
                 )}
 
@@ -276,7 +280,7 @@ export default function MeetOurTeachers() {
 
                 <span
                   className={`relative z-10 mt-1 block text-[9px] font-bold uppercase tracking-wider sm:text-[10px] ${
-                    selected ? "text-white/75" : "text-slate-400"
+                    selected ? "text-gold-300" : "text-slate-400"
                   }`}
                 >
                   {String(count).padStart(2, "0")} Teachers
@@ -302,11 +306,11 @@ export default function MeetOurTeachers() {
             className="mb-5 flex items-end justify-between gap-4"
           >
             <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-amber-600">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-gold-600">
                 Teaching Faculty
               </p>
 
-              <h3 className="mt-1 text-xl font-extrabold text-[#10264b] sm:text-2xl">
+              <h3 className="mt-1 text-xl font-extrabold text-navy-900 sm:text-2xl">
                 {activeCategory}
               </h3>
             </div>
@@ -403,12 +407,11 @@ export default function MeetOurTeachers() {
                         <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
                           <div
                             aria-hidden="true"
-                            className="teacher-rotating-ring pointer-events-none absolute -inset-2 z-0 rounded-full border-[3px] border-dashed border-amber-500"
+                            className="teacher-rotating-ring pointer-events-none absolute -inset-2 z-0 rounded-full border-[3px] border-dashed border-gold-400"
                           />
 
                           <div className="absolute inset-0 z-10 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-md ring-1 ring-slate-200">
                             {photo ? (
-                              // eslint-disable-next-line @next/next/no-img-element
                               <motion.img
                                 src={photo}
                                 alt={person.name}
@@ -426,7 +429,7 @@ export default function MeetOurTeachers() {
                                 className="block h-full w-full rounded-full object-cover object-top"
                               />
                             ) : (
-                              <div className="flex h-full w-full items-center justify-center rounded-full bg-[#10264b] text-2xl font-extrabold text-white">
+                              <div className="flex h-full w-full items-center justify-center rounded-full bg-navy-900 text-2xl font-extrabold text-white">
                                 {getInitials(person.name)}
                               </div>
                             )}

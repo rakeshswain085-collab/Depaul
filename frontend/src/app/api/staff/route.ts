@@ -1,3 +1,4 @@
+import {getCurrentAdmin} from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { publicStorageUrl } from "@/lib/storage";
@@ -50,6 +51,7 @@ function errorResponse(error: string, status = 400) {
 }
 
 export async function GET() {
+ if(!await getCurrentAdmin())return new Response(null,{status:403});
   try {
     const { rows } = await query<StaffRow>(
       `select ${STAFF_FIELDS}
@@ -67,6 +69,7 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+ if(!await getCurrentAdmin())return new Response(null,{status:403});
   try {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

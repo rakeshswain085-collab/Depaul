@@ -1,38 +1,47 @@
 import type { Metadata } from "next";
 import { EnquiryForm } from "@/components/enquiry-form";
 import { PageHero, Section, SectionHeading } from "@/components/ui";
-import { getSettings } from "@/lib/queries";
-import { OPENING_HOURS, SCHOOL } from "@/lib/site";
+import { getWebsiteSettings } from "@/lib/website-settings";
+import { toPhoneHref } from "@/lib/website-settings-schema";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Admission",
   description:
-    "Admission information, procedure, schedule and enquiry details for De-Paul Senior Secondary School, Asika.",
+    "Admission information, procedure, schedule and enquiry details for De-Paul Senior Secondary School.",
 };
 
-export default function AdmissionPage() {
-  const settings = getSettings();
+export default async function AdmissionPage() {
+  const settings = await getWebsiteSettings();
+  const phoneHref = toPhoneHref(settings.phone);
+
+  const openingHours = [
+    { days: "Monday – Friday", hours: settings.mondayFridayHours },
+    { days: "Saturday", hours: settings.saturdayHours },
+    { days: "Sunday", hours: settings.sundayHours },
+  ];
 
   const info = [
     {
       icon: "📝",
       title: "Application",
-      body: settings.admission_application,
+      body: settings.admissionApplication,
     },
     {
       icon: "📅",
       title: "Schedule",
-      body: settings.admission_schedule,
+      body: settings.admissionSchedule,
     },
     {
       icon: "📄",
       title: "Documents",
-      body: settings.admission_documents,
+      body: settings.admissionDocuments,
     },
     {
       icon: "📞",
       title: "Enquiry",
-      body: settings.admission_contact,
+      body: settings.admissionContact,
     },
   ];
 
@@ -41,7 +50,7 @@ export default function AdmissionPage() {
       <PageHero
         breadcrumb="Admission"
         title="Admission Information"
-        subtitle={settings.admission_intro}
+        subtitle={settings.admissionIntro}
       />
 
       <Section>
@@ -96,24 +105,24 @@ export default function AdmissionPage() {
 
                 <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
                   <a
-                    href={`tel:${SCHOOL.phoneHref}`}
+                    href={`tel:${phoneHref}`}
                     className="flex min-w-0 items-start gap-2 hover:text-amber-300"
                   >
                     <span aria-hidden="true">☎</span>
-                    <span className="break-words">{SCHOOL.phone}</span>
+                    <span className="break-words">{settings.phone}</span>
                   </a>
 
                   <a
-                    href={`mailto:${SCHOOL.email}`}
+                    href={`mailto:${settings.email}`}
                     className="flex min-w-0 items-start gap-2 hover:text-amber-300"
                   >
                     <span aria-hidden="true">✉</span>
-                    <span className="break-all">{SCHOOL.email}</span>
+                    <span className="break-all">{settings.email}</span>
                   </a>
 
                   <p className="flex min-w-0 items-start gap-2 leading-5 sm:col-span-2">
                     <span aria-hidden="true">⌖</span>
-                    <span className="break-words">{SCHOOL.address}</span>
+                    <span className="break-words">{settings.address}</span>
                   </p>
                 </div>
               </div>
@@ -138,7 +147,7 @@ export default function AdmissionPage() {
                 </div>
 
                 <div className="mt-3 divide-y divide-slate-200">
-                  {OPENING_HOURS.map((item) => (
+                  {openingHours.map((item) => (
                     <div
                       key={item.days}
                       className="flex items-center justify-between gap-3 py-2 text-xs sm:text-sm"

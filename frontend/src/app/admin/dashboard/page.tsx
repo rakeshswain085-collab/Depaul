@@ -1,3 +1,4 @@
+import { can } from "@/lib/operations";
 
 import Link from "next/link";
 import { getCurrentAdmin } from "@/lib/auth";
@@ -20,7 +21,8 @@ const dashboardItems = [
   },
   {
     title: "Website Images",
-    description: "Replace the logo, campus photos, and featured website images.",
+    description:
+      "Replace the logo, campus photos, and featured website images.",
     href: "/admin/dashboard/images",
   },
   {
@@ -31,17 +33,17 @@ const dashboardItems = [
   {
     title: "Book Lists",
     description: "Maintain class-wise booklists and PDF links.",
-    href: "/admin/dashboard/book-lists",
+    href: "/admin/dashboard/book-list",
   },
   {
     title: "Leadership Messages",
     description: "Update Chairman and Principal messages.",
-    href: "/admin/dashboard/leadership",
+    href: "/admin/dashboard/leadership-messages",
   },
   {
     title: "Admission Enquiries",
     description: "Review enquiries submitted by parents.",
-    href: "/admin/dashboard/enquiries",
+    href: "/operations?m=enquiries",
   },
   {
     title: "Website Settings",
@@ -51,7 +53,7 @@ const dashboardItems = [
   {
     title: "Admin Accounts",
     description: "Manage authorized dashboard users.",
-    href: "/admin/dashboard/admin-accounts",
+    href: "/operations?m=admins",
   },
   {
     title: "Exam Results",
@@ -76,40 +78,54 @@ export default async function AdminDashboardPage() {
       </h1>
 
       <p className="mt-3 text-slate-600">
-        Welcome{admin?.name ? `, ${admin.name}` : ""}. Manage the De-Paul
-        School website from one place.
+        Welcome{admin?.name ? `, ${admin.name}` : ""}. Manage the De-Paul School
+        website from one place.
       </p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {dashboardItems.map((item) => (
-          <Link
-            key={item.title}
-            href={item.href}
-            className={`group rounded-xl border p-5 transition hover:-translate-y-0.5 hover:shadow-md ${
-              item.featured
-                ? "border-amber-300 bg-amber-50/60 hover:border-amber-400"
-                : "border-slate-200 bg-white hover:border-slate-300"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="font-bold text-slate-900">{item.title}</h2>
-              <span
-                aria-hidden="true"
-                className="text-slate-400 transition group-hover:translate-x-1 group-hover:text-slate-700"
-              >
-                →
-              </span>
-            </div>
+        {dashboardItems
+          .filter((item) =>
+            item.href === "/admin/dashboard/settings"
+              ? admin?.role === "superadmin"
+              : !item.href.startsWith("/operations") ||
+                (admin &&
+                  (admin.legacy
+                    ? item.href === "/operations?m=enquiries"
+                    : can(admin, item.href.split("=")[1]))),
+          )
+          .map((item) => (
+            <Link
+              key={item.title}
+              href={
+                admin?.legacy && item.href === "/operations?m=enquiries"
+                  ? "/admin/dashboard/enquiries"
+                  : item.href
+              }
+              className={`group rounded-xl border p-5 transition hover:-translate-y-0.5 hover:shadow-md ${
+                item.featured
+                  ? "border-amber-300 bg-amber-50/60 hover:border-amber-400"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="font-bold text-slate-900">{item.title}</h2>
+                <span
+                  aria-hidden="true"
+                  className="text-slate-400 transition group-hover:translate-x-1 group-hover:text-slate-700"
+                >
+                  →
+                </span>
+              </div>
 
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {item.description}
-            </p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                {item.description}
+              </p>
 
-            <p className="mt-4 text-sm font-semibold text-slate-700">
-              Manage {item.title.toLowerCase()}
-            </p>
-          </Link>
-        ))}
+              <p className="mt-4 text-sm font-semibold text-slate-700">
+                Manage {item.title.toLowerCase()}
+              </p>
+            </Link>
+          ))}
       </div>
 
       <p className="mt-8 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">

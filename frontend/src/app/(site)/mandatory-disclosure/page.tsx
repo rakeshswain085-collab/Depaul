@@ -1,31 +1,21 @@
-
 import type { Metadata } from "next";
 import { PageHero, Section } from "@/components/ui";
-import { MANDATORY_DISCLOSURE, SCHOOL } from "@/lib/site";
+import { getMandatoryDisclosureContentRecord } from "@/lib/mandatory-disclosure-content";
+import { getWebsiteSettings } from "@/lib/website-settings";
 import GeneralInformationRows from "@/components/mandatory-disclosure/GeneralInformationRows";
 import PublicStaffDirectory from "@/components/mandatory-disclosure/PublicStaffDirectory";
 import PublicDisclosureDocuments from "@/components/mandatory-disclosure/PublicDisclosureDocuments";
 import PublicResultsAcademics from "@/components/mandatory-disclosure/PublicResultsAcademics";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Mandatory Disclosure",
   description:
-    "Mandatory public disclosure of De-Paul Senior Secondary School, Asika, including certificates, academic results, staff information and school infrastructure.",
+    "Mandatory public disclosure of De-Paul Senior Secondary School, including certificates, academic results, staff information and school infrastructure.",
 };
 
-const INFRASTRUCTURE = [
-  { label: "Total Campus Area", value: "8,305 sq. mtr." },
-  { label: "Number of Classrooms", value: "19" },
-  { label: "Classroom Size", value: "60.47 sq. mtr." },
-  { label: "Composite Science Laboratory", value: "1 — 87.79 sq. mtr." },
-  { label: "Computer Laboratory", value: "1 — 60.47 sq. mtr." },
-  { label: "Mathematics Laboratory", value: "1 — 46.82 sq. mtr." },
-  { label: "Internet Facility", value: "Yes" },
-  { label: "Girls' Toilets", value: "12" },
-  { label: "Boys' Toilets", value: "08" },
-];
-
-const INSPECTION_VIDEO =
+const DEFAULT_INSPECTION_VIDEO =
   "https://youtube.com/shorts/Oe0hNT0qmbA?feature=shared";
 
 function SectionHeading({
@@ -38,17 +28,17 @@ function SectionHeading({
   description?: string;
 }) {
   return (
-    <div className="mb-7">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600">
+    <div className="mb-4 sm:mb-7">
+      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-600 sm:text-xs">
         {eyebrow}
       </p>
 
-      <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">
+      <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-navy-900 sm:mt-2 sm:text-3xl">
         {title}
       </h2>
 
       {description && (
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+        <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500 sm:mt-2 sm:text-sm sm:leading-6">
           {description}
         </p>
       )}
@@ -67,15 +57,15 @@ function DisclosureTable({
         {rows.map((row, index) => (
           <div
             key={row.label}
-            className={`grid gap-2 px-5 py-4 sm:grid-cols-2 sm:gap-6 ${
+            className={`grid gap-1 px-3.5 py-3 sm:grid-cols-2 sm:gap-6 sm:px-5 sm:py-4 ${
               index % 2 === 0 ? "bg-white" : "bg-slate-50/70"
             }`}
           >
-            <dt className="text-xs font-bold uppercase leading-5 tracking-wide text-slate-500">
+            <dt className="text-[11px] font-bold uppercase leading-5 tracking-wide text-slate-500 sm:text-xs">
               {row.label}
             </dt>
 
-            <dd className="text-sm font-semibold leading-6 text-navy-800 sm:text-right">
+            <dd className="text-xs font-semibold leading-5 text-navy-800 sm:text-right sm:text-sm sm:leading-6">
               {row.value}
             </dd>
           </div>
@@ -85,7 +75,61 @@ function DisclosureTable({
   );
 }
 
-export default function MandatoryDisclosurePage() {
+export default async function MandatoryDisclosurePage() {
+  const [{ content }, settings] = await Promise.all([
+    getMandatoryDisclosureContentRecord(),
+    getWebsiteSettings(),
+  ]);
+
+  const generalRows = content.generalInformation.fields.map((row) => {
+    const key = row.label.trim().toLowerCase();
+    if (key === "principal") {
+      return {
+        label: row.label,
+        value: row.value.trim() || settings.principalName,
+      };
+    }
+    if (key === "chairman") {
+      return {
+        label: row.label,
+        value: row.value.trim() || settings.chairmanName,
+      };
+    }
+    return row;
+  });
+
+  const infra = content.schoolInfrastructure;
+  const infraRows = [
+    { label: "Total Campus Area", value: `${infra.campusArea} sq. mtr.` },
+    { label: "Number of Classrooms", value: String(infra.classrooms) },
+    { label: "Classroom Size", value: `${infra.classroomSize} sq. mtr.` },
+    {
+      label: "Composite Science Laboratory",
+      value: `1 — ${infra.scienceLabSize} sq. mtr.`,
+    },
+    {
+      label: "Computer Laboratory",
+      value: `1 — ${infra.computerLabSize} sq. mtr.`,
+    },
+    {
+      label: "Mathematics Laboratory",
+      value: `1 — ${infra.mathematicsLabSize} sq. mtr.`,
+    },
+    { label: "Internet Facility", value: infra.internetFacility ? "Yes" : "No" },
+    {
+      label: "Girls' Toilets",
+      value: String(infra.girlsToilets).padStart(2, "0"),
+    },
+    {
+      label: "Boys' Toilets",
+      value: String(infra.boysToilets).padStart(2, "0"),
+    },
+  ];
+
+  const inspection = content.campusInspection;
+  const inspectionVideoUrl =
+    inspection.videoUrl?.trim() || DEFAULT_INSPECTION_VIDEO;
+
   return (
     <>
       <PageHero
@@ -95,29 +139,32 @@ export default function MandatoryDisclosurePage() {
       />
 
       <Section>
-        <div className="mx-auto max-w-6xl space-y-14">
+        <div className="mx-auto w-full space-y-8 sm:space-y-14">
           {/* 01 — GENERAL INFORMATION */}
           <section>
             <SectionHeading
               eyebrow="01 — School Details"
-              title="General Information"
-              description="Official information about De-Paul Senior Secondary School, Asika."
+              title={content.generalInformation.title || "General Information"}
+              description={
+                content.generalInformation.description ||
+                `Official information about ${settings.schoolName}.`
+              }
             />
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
-              <div className="bg-navy-800 px-5 py-4">
-                <h3 className="text-sm font-bold uppercase tracking-widest text-amber-300">
+            <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200 shadow-sm sm:mt-6">
+              <div className="bg-navy-800 px-4 py-3 sm:px-5 sm:py-4">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-amber-300 sm:text-sm">
                   School Information
                 </h3>
               </div>
 
-              <table className="w-full text-left text-sm">
-                <tbody className="divide-y divide-slate-200 bg-white">
-                  <GeneralInformationRows
-                    fallbackRows={MANDATORY_DISCLOSURE}
-                  />
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <tbody className="divide-y divide-slate-200 bg-white">
+                    <GeneralInformationRows fallbackRows={generalRows} />
+                  </tbody>
+                </table>
+              </div>
             </div>
           </section>
 
@@ -140,16 +187,11 @@ export default function MandatoryDisclosurePage() {
               description="Academic records, fee structure and examination results."
             />
 
-            {/*
-              Shows published PDF academic records and the student-results
-              link provided by PublicResultsAcademics.
-              The duplicate large Examination Results card is removed.
-            */}
             <PublicResultsAcademics />
           </section>
 
           {/* 04 — STAFF INFORMATION */}
-          <section>
+          <section id="staff-information" className="scroll-mt-24">
             <SectionHeading
               eyebrow="04 — Human Resources"
               title="Staff Information"
@@ -163,94 +205,98 @@ export default function MandatoryDisclosurePage() {
           <section>
             <SectionHeading
               eyebrow="05 — Campus Facilities"
-              title="School Infrastructure"
-              description="Campus area, classrooms, laboratories, sanitation facilities and digital connectivity."
+              title={infra.title || "School Infrastructure"}
+              description={
+                infra.description ||
+                "Campus area, classrooms, laboratories, sanitation facilities and digital connectivity."
+              }
             />
 
-            <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mb-4 grid grid-cols-2 gap-2.5 sm:mb-5 sm:gap-4 lg:grid-cols-4">
               {[
                 {
                   label: "Campus Area",
-                  value: "8,305",
+                  value: infra.campusArea,
                   unit: "sq. mtr.",
                 },
                 {
                   label: "Classrooms",
-                  value: "19",
+                  value: String(infra.classrooms),
                   unit: "Rooms",
                 },
                 {
                   label: "Science Lab",
-                  value: "87.79",
+                  value: infra.scienceLabSize,
                   unit: "sq. mtr.",
                 },
                 {
                   label: "Computer Lab",
-                  value: "60.47",
+                  value: infra.computerLabSize,
                   unit: "sq. mtr.",
                 },
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:rounded-2xl sm:p-5"
                 >
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
                     {item.label}
                   </p>
 
-                  <p className="mt-3 text-2xl font-extrabold text-navy-800">
+                  <p className="mt-1.5 text-xl font-extrabold text-navy-800 sm:mt-3 sm:text-2xl">
                     {item.value}
                   </p>
 
-                  <p className="mt-1 text-xs font-medium text-slate-400">
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-400 sm:mt-1 sm:text-xs">
                     {item.unit}
                   </p>
                 </div>
               ))}
             </div>
 
-            <DisclosureTable rows={INFRASTRUCTURE} />
+            <DisclosureTable rows={infraRows} />
           </section>
 
           {/* SCHOOL INSPECTION VIDEO */}
-          <section>
-            <div className="overflow-hidden rounded-2xl bg-navy-900 text-white shadow-lg">
-              <div className="grid gap-6 p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-                    Campus Inspection
-                  </p>
+          {inspection.published !== false && (
+            <section>
+              <div className="overflow-hidden rounded-2xl bg-navy-900 text-white shadow-lg">
+                <div className="grid gap-6 p-6 sm:grid-cols-[1fr_auto] sm:items-center sm:p-8">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
+                      Campus Inspection
+                    </p>
 
-                  <h2 className="mt-3 text-xl font-extrabold sm:text-2xl">
-                    Explore Our School Infrastructure
-                  </h2>
+                    <h2 className="mt-3 text-xl font-extrabold sm:text-2xl">
+                      {inspection.title || "Explore Our School Infrastructure"}
+                    </h2>
 
-                  <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-                    Watch the school inspection video covering the campus and
-                    infrastructure facilities of De-Paul Senior Secondary
-                    School.
-                  </p>
-                </div>
+                    <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+                      {inspection.description ||
+                        `Watch the school inspection video covering the campus and infrastructure facilities of ${settings.schoolName}.`}
+                    </p>
+                  </div>
 
-                <a
-                  href={INSPECTION_VIDEO}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-3 rounded-xl bg-amber-400 px-6 py-4 text-sm font-bold text-navy-950 transition-colors hover:bg-amber-300"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="h-5 w-5"
-                    aria-hidden="true"
+                  <a
+                    href={inspectionVideoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-3 rounded-xl bg-amber-400 px-6 py-4 text-sm font-bold text-navy-900 transition-colors hover:bg-amber-300"
                   >
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                  Watch Inspection Video
-                </a>
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      className="h-5 w-5"
+                      aria-hidden="true"
+                    >
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    Watch Inspection Video
+                  </a>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          )}
 
           {/* PUBLIC INFORMATION AND ENQUIRIES */}
           <section>
@@ -283,10 +329,10 @@ export default function MandatoryDisclosurePage() {
                   </p>
 
                   <a
-                    href={`mailto:${SCHOOL.email}`}
+                    href={`mailto:${settings.email}`}
                     className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-navy-700 underline decoration-amber-500 decoration-2 underline-offset-4 hover:text-amber-700"
                   >
-                    {SCHOOL.email}
+                    {settings.email}
                     <span aria-hidden="true">↗</span>
                   </a>
                 </div>

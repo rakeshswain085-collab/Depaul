@@ -3,7 +3,6 @@
 
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { MANDATORY_DISCLOSURE } from "@/lib/site";
 
 type DisclosureField = {
   label: string;

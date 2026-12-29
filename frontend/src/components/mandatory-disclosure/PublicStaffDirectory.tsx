@@ -1,61 +1,141 @@
-
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { SiteImage } from "@/components/site-image-provider";
 
-type Category = "PGT Teachers" | "TGT Teachers" | "PRT Teachers";
+type TeacherCategory = "PGT Teachers" | "TGT Teachers" | "PRT Teachers";
+type StaffCategory = "School Leadership" | TeacherCategory;
 
 type Staff = {
   _id: string;
   name: string;
   designation: string;
   subject?: string;
-  category: Category;
+  category: StaffCategory;
   photoId?: string;
   photoUrl?: string;
   published?: boolean;
   sortOrder?: number;
 };
 
-const CATEGORIES: Category[] = [
+const TEACHER_CATEGORIES: TeacherCategory[] = [
   "PGT Teachers",
   "TGT Teachers",
   "PRT Teachers",
 ];
 
-const PRINCIPAL_NAME = "Ms. Rajani Panda";
-const PRINCIPAL_DESIGNATION = "Principal";
+const DEFAULT_PRINCIPAL_NAME = "School Principal";
+const DEFAULT_PRINCIPAL_DESIGNATION = "Principal";
+
+function getInitials(name?: string) {
+  const initials = String(name ?? "")
+    .replace(/^(?:mr|mrs|ms|dr|rev|fr|sr)\.?\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+  return initials || "SL";
+}
+
+function AvatarImage({
+  src,
+  alt,
+  initials,
+  badgeClassName,
+  fallbackTextClassName = "text-2xl",
+}: {
+  src?: string;
+  alt: string;
+  initials: string;
+  badgeClassName?: string;
+  fallbackTextClassName?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const failed = Boolean(src) && failedSrc === src;
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (src && img && img.complete && img.naturalWidth === 0) {
+      queueMicrotask(() => setFailedSrc(src));
+    }
+  }, [src]);
+
+  if (!src || failed) {
+    return (
+      <div
+        className={`flex h-full w-full items-center justify-center rounded-full bg-navy-800 font-extrabold text-white ${fallbackTextClassName}`}
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={imgRef}
+      src={src}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+      className={badgeClassName ?? "block h-full w-full rounded-full object-cover object-top"}
+    />
+  );
+}
 
 export default function PublicStaffDirectory() {
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [fallbackPrincipal, setFallbackPrincipal] = useState(
+    DEFAULT_PRINCIPAL_NAME,
+  );
   const [selectedCategory, setSelectedCategory] =
-    useState<Category>("PGT Teachers");
+    useState<TeacherCategory>("PGT Teachers");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [principalPhotoFailed, setPrincipalPhotoFailed] = useState(false);
 
   const reduceMotion = useReducedMotion();
 
+  const handlePrincipalPhotoError = useCallback(() => {
+    setPrincipalPhotoFailed(true);
+  }, []);
+
   useEffect(() => {
     let active = true;
 
-    async function loadStaff() {
+    async function loadDirectory() {
       try {
-        const response = await fetch("/api/staff/public", {
-          cache: "no-store",
-        });
+        const [staffRes, disclosureRes] = await Promise.all([
+          fetch("/api/staff/public", { cache: "no-store" }),
+          fetch("/api/mandatory-disclosure/content", { cache: "no-store" }).catch(
+            () => null,
+          ),
+        ]);
 
-        const contentType = response.headers.get("content-type") ?? "";
+        if (disclosureRes && disclosureRes.ok) {
+          const disclosurePayload = await disclosureRes.json().catch(() => null);
+          const principalFromDb =
+            disclosurePayload?.data?.staffInformation?.principal;
+          if (
+            active &&
+            typeof principalFromDb === "string" &&
+            principalFromDb.trim()
+          ) {
+            setFallbackPrincipal(principalFromDb.trim());
+          }
+        }
 
+        const contentType = staffRes.headers.get("content-type") ?? "";
         if (!contentType.includes("application/json")) {
           throw new Error("Staff API did not return JSON.");
         }
 
-        const payload = await response.json();
-
-        if (!response.ok) {
+        const payload = await staffRes.json();
+        if (!staffRes.ok) {
           throw new Error(payload.error ?? "Unable to load staff.");
         }
 
@@ -71,8 +151,11 @@ export default function PublicStaffDirectory() {
               (person: Staff) =>
                 person &&
                 person.published !== false &&
-                CATEGORIES.includes(person.category)
-            )
+                (person.category === "School Leadership" ||
+                  TEACHER_CATEGORIES.includes(
+                    person.category as TeacherCategory,
+                  )),
+            ),
           );
         }
       } catch (err) {
@@ -80,7 +163,7 @@ export default function PublicStaffDirectory() {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load teacher profiles."
+              : "Unable to load teacher profiles.",
           );
         }
       } finally {
@@ -88,12 +171,24 @@ export default function PublicStaffDirectory() {
       }
     }
 
-    void loadStaff();
+    void loadDirectory();
 
     return () => {
       active = false;
     };
   }, []);
+
+  const leadershipProfiles = useMemo(
+    () =>
+      staff
+        .filter((person) => person.category === "School Leadership")
+        .sort(
+          (a, b) =>
+            (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+            a.name.localeCompare(b.name),
+        ),
+    [staff],
+  );
 
   const selectedTeachers = useMemo(
     () =>
@@ -102,9 +197,9 @@ export default function PublicStaffDirectory() {
         .sort(
           (a, b) =>
             (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
-            a.name.localeCompare(b.name)
+            a.name.localeCompare(b.name),
         ),
-    [staff, selectedCategory]
+    [staff, selectedCategory],
   );
 
   const reveal = reduceMotion
@@ -131,7 +226,7 @@ export default function PublicStaffDirectory() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute -right-16 top-0 h-48 w-48 rounded-full bg-amber-200/20 blur-3xl sm:h-64 sm:w-64"
+          className="absolute -right-16 top-0 h-48 w-48 rounded-full bg-gold-200/20 blur-3xl sm:h-64 sm:w-64"
         />
 
         <motion.div
@@ -143,76 +238,144 @@ export default function PublicStaffDirectory() {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-          className="absolute -left-16 top-1/3 h-48 w-48 rounded-full bg-slate-200/50 blur-3xl sm:h-64 sm:w-64"
+          className="absolute -left-16 top-1/3 h-48 w-48 rounded-full bg-navy-100/40 blur-3xl sm:h-64 sm:w-64"
         />
       </div>
 
-      {/* Principal profile */}
+      {/* School Leadership (from Admin Staff Information -> School Leadership, or Principal fallback) */}
       <motion.section
         {...reveal}
         transition={{ duration: 0.7, ease: "easeOut" }}
-        className="flex flex-col items-center px-3 text-center"
+        className="px-3 text-center"
       >
-        <div className="relative mb-5 h-36 w-36 sm:h-40 sm:w-40">
-          <motion.div
-            aria-hidden="true"
-            animate={reduceMotion ? {} : { rotate: 360 }}
-            transition={{
-              duration: 24,
-              repeat: Infinity,
-              ease: "linear",
-            }}
-            className="absolute -inset-2 rounded-full border-2 border-dashed border-amber-400"
-          />
+        {leadershipProfiles.length > 0 ? (
+          <div
+            className={`mx-auto flex flex-wrap items-start justify-center gap-8 sm:gap-12 ${
+              leadershipProfiles.length === 1 ? "max-w-md" : "max-w-4xl"
+            }`}
+          >
+            {leadershipProfiles.map((leader) => {
+              const photo =
+                leader.photoUrl ||
+                (leader.photoId ? `/api/staff/photo/${leader.photoId}` : "");
+              return (
+                <div
+                  key={leader._id}
+                  className="flex min-w-[200px] max-w-xs flex-col items-center text-center"
+                >
+                  <div className="relative mb-5 h-36 w-36 sm:h-40 sm:w-40">
+                    <motion.div
+                      aria-hidden="true"
+                      animate={reduceMotion ? {} : { rotate: 360 }}
+                      transition={{
+                        duration: 24,
+                        repeat: Infinity,
+                        ease: "linear",
+                      }}
+                      className="absolute -inset-2 rounded-full border-2 border-dashed border-gold-400"
+                    />
 
-          <div className="absolute inset-0 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl ring-1 ring-slate-200">
-            {!principalPhotoFailed ? (
-              <motion.div
-                initial={reduceMotion ? false : { scale: 1.08, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.8 }}
-                className="h-full w-full"
-              >
-                <SiteImage
-                  slot="principal"
-                  alt={PRINCIPAL_NAME}
-                  onError={() => setPrincipalPhotoFailed(true)}
-                  className="h-full w-full rounded-full object-cover object-top"
-                />
-              </motion.div>
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-navy-800 text-4xl font-extrabold text-white">
-                RP
-              </div>
-            )}
+                    <div className="absolute inset-0 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl ring-1 ring-slate-200">
+                      <AvatarImage
+                        src={photo}
+                        alt={leader.name}
+                        initials={getInitials(leader.name)}
+                        fallbackTextClassName="text-4xl"
+                      />
+                    </div>
+
+                    <span className="absolute bottom-2 right-1 h-5 w-5 rounded-full border-4 border-white bg-gold-400 shadow-sm" />
+                  </div>
+
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-600">
+                    School Leadership
+                  </p>
+
+                  <h3 className="mt-2 text-xl font-extrabold text-navy-900 sm:text-2xl">
+                    {leader.name}
+                  </h3>
+
+                  <p className="mt-1 text-sm font-semibold text-slate-600">
+                    {leader.designation}
+                  </p>
+
+                  {leader.subject?.trim() ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {leader.subject}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-4 h-1 w-14 rounded-full bg-gold-400" />
+                </div>
+              );
+            })}
           </div>
+        ) : (
+          <div className="flex flex-col items-center text-center">
+            <div className="relative mb-5 h-36 w-36 sm:h-40 sm:w-40">
+              <motion.div
+                aria-hidden="true"
+                animate={reduceMotion ? {} : { rotate: 360 }}
+                transition={{
+                  duration: 24,
+                  repeat: Infinity,
+                  ease: "linear",
+                }}
+                className="absolute -inset-2 rounded-full border-2 border-dashed border-gold-400"
+              />
 
-          <span className="absolute bottom-2 right-1 h-5 w-5 rounded-full border-4 border-white bg-amber-500 shadow-sm" />
-        </div>
+              <div className="absolute inset-0 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl ring-1 ring-slate-200">
+                {!principalPhotoFailed ? (
+                  <motion.div
+                    initial={
+                      reduceMotion ? false : { scale: 1.08, opacity: 0 }
+                    }
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ duration: 0.8 }}
+                    className="h-full w-full"
+                  >
+                    <SiteImage
+                      slot="principal"
+                      alt={fallbackPrincipal}
+                      onError={handlePrincipalPhotoError}
+                      className="h-full w-full rounded-full object-cover object-top"
+                    />
+                  </motion.div>
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-navy-800 text-4xl font-extrabold text-white">
+                    {getInitials(fallbackPrincipal)}
+                  </div>
+                )}
+              </div>
 
-        <motion.p
-          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15, duration: 0.45 }}
-          className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600"
-        >
-          School Leadership
-        </motion.p>
+              <span className="absolute bottom-2 right-1 h-5 w-5 rounded-full border-4 border-white bg-gold-400 shadow-sm" />
+            </div>
 
-        <h3 className="mt-2 text-xl font-extrabold text-navy-900 sm:text-2xl">
-          {PRINCIPAL_NAME}
-        </h3>
+            <motion.p
+              initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15, duration: 0.45 }}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-gold-600"
+            >
+              School Leadership
+            </motion.p>
 
-        <p className="mt-1 text-sm font-semibold text-slate-500">
-          {PRINCIPAL_DESIGNATION}
-        </p>
+            <h3 className="mt-2 text-xl font-extrabold text-navy-900 sm:text-2xl">
+              {fallbackPrincipal}
+            </h3>
 
-        <motion.div
-          initial={reduceMotion ? false : { width: 20 }}
-          animate={{ width: 54 }}
-          transition={{ delay: 0.3, duration: 0.6 }}
-          className="mt-4 h-1 rounded-full bg-amber-500"
-        />
+            <p className="mt-1 text-sm font-semibold text-slate-500">
+              {DEFAULT_PRINCIPAL_DESIGNATION}
+            </p>
+
+            <motion.div
+              initial={reduceMotion ? false : { width: 20 }}
+              animate={{ width: 54 }}
+              transition={{ delay: 0.3, duration: 0.6 }}
+              className="mt-4 h-1 rounded-full bg-gold-400"
+            />
+          </div>
+        )}
       </motion.section>
 
       {/* Category tabs */}
@@ -222,10 +385,10 @@ export default function PublicStaffDirectory() {
           aria-label="Teacher categories"
           className="mx-auto grid max-w-2xl grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-1.5 sm:gap-2 sm:p-2"
         >
-          {CATEGORIES.map((category) => {
+          {TEACHER_CATEGORIES.map((category) => {
             const active = selectedCategory === category;
             const count = staff.filter(
-              (person) => person.category === category
+              (person) => person.category === category,
             ).length;
 
             return (
@@ -259,7 +422,7 @@ export default function PublicStaffDirectory() {
 
                 <span
                   className={`relative z-10 mt-1 block text-[9px] font-semibold uppercase tracking-wide sm:text-xs ${
-                    active ? "text-white/75" : "text-slate-400"
+                    active ? "text-gold-300" : "text-slate-400"
                   }`}
                 >
                   {String(count).padStart(2, "0")} Teachers
@@ -280,7 +443,7 @@ export default function PublicStaffDirectory() {
           className="mb-5 flex items-center justify-between gap-3"
         >
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-gold-600">
               Teaching Faculty
             </p>
 
@@ -304,9 +467,9 @@ export default function PublicStaffDirectory() {
             ))}
           </div>
         ) : error ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          <div className="rounded-xl border border-gold-200 bg-gold-50 p-5 text-sm text-navy-900">
             Teacher profiles could not be loaded. Check the{" "}
-            <code className="rounded bg-amber-100 px-1 py-0.5">
+            <code className="rounded bg-gold-100 px-1 py-0.5">
               /api/staff/public
             </code>{" "}
             endpoint.
@@ -322,7 +485,8 @@ export default function PublicStaffDirectory() {
             </p>
 
             <p className="mt-2 text-sm text-slate-500">
-              Add teachers in the admin dashboard and mark them as published.
+              Add teachers under Admin Dashboard → Staff Information and mark
+              them as published.
             </p>
           </motion.div>
         ) : (
@@ -336,9 +500,7 @@ export default function PublicStaffDirectory() {
             {selectedTeachers.map((person, index) => {
               const photo =
                 person.photoUrl ||
-                (person.photoId
-                  ? `/api/staff/photo/${person.photoId}`
-                  : "");
+                (person.photoId ? `/api/staff/photo/${person.photoId}` : "");
 
               return (
                 <motion.article
@@ -355,7 +517,7 @@ export default function PublicStaffDirectory() {
                     ease: "easeOut",
                   }}
                   whileHover={reduceMotion ? {} : { y: -5, scale: 1.01 }}
-                  className="group relative mx-auto flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:border-amber-200 hover:shadow-xl"
+                  className="group relative mx-auto flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:border-gold-300 hover:shadow-xl"
                 >
                   {/* Animated top accent */}
                   <div className="h-1.5 overflow-hidden bg-slate-100">
@@ -366,7 +528,7 @@ export default function PublicStaffDirectory() {
                         duration: 0.6,
                         delay: reduceMotion ? 0 : index * 0.06,
                       }}
-                      className="h-full w-full bg-gradient-to-r from-amber-500 to-orange-400"
+                      className="h-full w-full bg-gradient-to-r from-navy-700 to-gold-400"
                     />
                   </div>
 
@@ -381,43 +543,28 @@ export default function PublicStaffDirectory() {
                           repeat: Infinity,
                           ease: "linear",
                         }}
-                        className="absolute -inset-1 rounded-full border-2 border-dashed border-amber-400"
+                        className="absolute -inset-1 rounded-full border-2 border-dashed border-gold-400"
                       />
 
                       <div className="absolute inset-0 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-md ring-1 ring-slate-200">
-                        {photo ? (
-                          <motion.img
-                            src={photo}
-                            alt={person.name}
-                            loading="lazy"
-                            decoding="async"
-                            whileHover={reduceMotion ? {} : { scale: 1.1 }}
-                            transition={{ duration: 0.35 }}
-                            className="block h-full w-full rounded-full object-cover object-top"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center rounded-full bg-navy-800 text-2xl font-extrabold text-white">
-                            {person.name
-                              .split(/\s+/)
-                              .filter(Boolean)
-                              .slice(0, 2)
-                              .map((part) => part[0]?.toUpperCase())
-                              .join("")}
-                          </div>
-                        )}
+                        <AvatarImage
+                          src={photo}
+                          alt={person.name}
+                          initials={getInitials(person.name)}
+                        />
                       </div>
 
-                      <span className="absolute bottom-1 right-0 h-4 w-4 rounded-full border-[3px] border-white bg-amber-500" />
+                      <span className="absolute bottom-1 right-0 h-4 w-4 rounded-full border-[3px] border-white bg-gold-400" />
                     </div>
                   </div>
 
-                  {/* Teacher details — no Faculty Profile label or arrow */}
+                  {/* Teacher details */}
                   <div className="flex flex-1 flex-col p-4 text-center sm:p-5">
                     <h4 className="min-h-10 break-words text-sm font-bold text-slate-900">
                       {person.name}
                     </h4>
 
-                    <p className="mt-1 break-words text-xs font-semibold leading-5 text-amber-700 sm:text-sm">
+                    <p className="mt-1 break-words text-xs font-semibold leading-5 text-gold-600 sm:text-sm">
                       {person.designation}
                     </p>
 
@@ -436,7 +583,7 @@ export default function PublicStaffDirectory() {
                     initial={{ scaleX: 0 }}
                     whileHover={reduceMotion ? {} : { scaleX: 1 }}
                     transition={{ duration: 0.25 }}
-                    className="absolute bottom-0 left-0 h-1 w-full origin-left bg-amber-500"
+                    className="absolute bottom-0 left-0 h-1 w-full origin-left bg-gold-400"
                   />
                 </motion.article>
               );

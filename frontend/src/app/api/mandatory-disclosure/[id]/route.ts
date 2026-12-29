@@ -1,14 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
-import {
-  DISCLOSURE_COLLECTION,
-  getDisclosureBucket,
-  getDisclosureDatabase,
-  isValidObjectId,
-  toDisclosureResponse,
-} from "@/lib/mandatory-disclosure";
+import { getCurrentAdmin } from "@/lib/auth";
+import { query } from "@/lib/database";
+import { toDisclosureResponse } from "@/lib/mandatory-disclosure";
+import { deleteStorageFile } from "@/lib/storage";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -18,33 +15,54 @@ function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, message }, { status });
 }
 
+type DisclosureRow = {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  academicYear: string;
+  filePath: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  published: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export async function PATCH(request: NextRequest, context: RouteContext) {
   try {
-    const { id } = await context.params;
+    if (!(await getCurrentAdmin())) {
+      return fail("Unauthorized.", 401);
+    }
 
-    if (!isValidObjectId(id)) return fail("Invalid disclosure ID.");
+    const { id } = await context.params;
+    const cleanId = id.trim();
+    if (!cleanId || cleanId.length > 80) return fail("Invalid disclosure ID.");
 
     const body = await request.json();
-    const update: Record<string, unknown> = {
-      updatedAt: new Date(),
-    };
+    const sets: string[] = ["updated_at = now()"];
+    const values: unknown[] = [];
 
     if (body.title !== undefined) {
       const title = String(body.title).trim();
       if (!title || title.length > 200) return fail("Invalid title.");
-      update.title = title;
+      values.push(title);
+      sets.push(`title = $${values.length}`);
     }
 
     if (body.category !== undefined) {
       const category = String(body.category).trim();
       if (!category || category.length > 100) return fail("Invalid category.");
-      update.category = category;
+      values.push(category);
+      sets.push(`category = $${values.length}`);
     }
 
     if (body.description !== undefined) {
       const description = String(body.description).trim();
       if (description.length > 2000) return fail("Description is too long.");
-      update.description = description;
+      values.push(description);
+      sets.push(`description = $${values.length}`);
     }
 
     if (body.academicYear !== undefined) {
@@ -52,28 +70,49 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       if (!academicYear || academicYear.length > 30) {
         return fail("Invalid academic year.");
       }
-      update.academicYear = academicYear;
+      values.push(academicYear);
+      sets.push(`academic_year = $${values.length}`);
     }
 
     if (body.published !== undefined) {
       if (typeof body.published !== "boolean") {
         return fail("Published must be true or false.");
       }
-      update.published = body.published;
+      values.push(body.published);
+      sets.push(`published = $${values.length}`);
     }
 
-    const db = await getDisclosureDatabase();
-    const result = await db.collection(DISCLOSURE_COLLECTION).findOneAndUpdate(
-      { _id: new ObjectId(id) },
-      { $set: update },
-      { returnDocument: "after" }
+    values.push(cleanId);
+    const { rows } = await query<DisclosureRow>(
+      `update mandatory_disclosures
+       set ${sets.join(", ")}
+       where id = $${values.length}
+       returning id, title, category, description,
+                 academic_year as "academicYear", file_path as "filePath",
+                 file_name as "fileName", content_type as "contentType",
+                 file_size as "fileSize", published,
+                 created_at as "createdAt", updated_at as "updatedAt"`,
+      values,
     );
 
-    if (!result) return fail("Disclosure not found.", 404);
+    const updated = rows[0];
+    if (!updated) return fail("Disclosure not found.", 404);
 
     return NextResponse.json({
       success: true,
-      data: toDisclosureResponse(result as Record<string, unknown>),
+      data: toDisclosureResponse({
+        id: updated.id,
+        title: updated.title,
+        category: updated.category,
+        description: updated.description,
+        academicYear: updated.academicYear,
+        fileId: updated.filePath,
+        fileName: updated.fileName,
+        fileSize: updated.fileSize,
+        published: updated.published,
+        createdAt: updated.createdAt,
+        updatedAt: updated.updatedAt,
+      }),
     });
   } catch (error) {
     console.error("Mandatory disclosure PATCH failed:", error);
@@ -83,28 +122,33 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
+    if (!(await getCurrentAdmin())) {
+      return fail("Unauthorized.", 401);
+    }
+
     const { id } = await context.params;
+    const cleanId = id.trim();
+    if (!cleanId || cleanId.length > 80) return fail("Invalid disclosure ID.");
 
-    if (!isValidObjectId(id)) return fail("Invalid disclosure ID.");
+    const { rows } = await query<{ filePath: string }>(
+      `delete from mandatory_disclosures where id = $1 returning file_path as "filePath"`,
+      [cleanId],
+    );
 
-    const db = await getDisclosureDatabase();
-    const collection = db.collection(DISCLOSURE_COLLECTION);
-    const doc = await collection.findOne({ _id: new ObjectId(id) });
+    const deleted = rows[0];
+    if (!deleted) return fail("Disclosure not found.", 404);
 
-    if (!doc) return fail("Disclosure not found.", 404);
-
-    await collection.deleteOne({ _id: new ObjectId(id) });
-
-    // Keep a file if another disclosure record still references it.
-    const stillUsed = await collection.findOne({ fileId: doc.fileId });
-
-    if (!stillUsed && doc.fileId instanceof ObjectId) {
-      const bucket = await getDisclosureBucket();
-
-      try {
-        await bucket.delete(doc.fileId);
-      } catch (error) {
-        console.error("Could not delete the associated GridFS file:", error);
+    if (deleted.filePath) {
+      const { rows: stillUsed } = await query<{ id: string }>(
+        `select id from mandatory_disclosures where file_path = $1 limit 1`,
+        [deleted.filePath],
+      );
+      if (stillUsed.length === 0) {
+        try {
+          await deleteStorageFile("mandatory-disclosure-files", deleted.filePath);
+        } catch (error) {
+          console.error("Could not delete disclosure file from storage:", error);
+        }
       }
     }
 

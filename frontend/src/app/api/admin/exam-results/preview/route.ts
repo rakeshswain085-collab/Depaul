@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import {
   numericWorkbookValue,
   isNoMarkValue,
@@ -160,13 +160,9 @@ function getFailedRecords(parsed: WorkbookParseResult): Array<Record<string, unk
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await getCurrentAdmin();
-    if (!admin) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized. Sign in as an administrator." },
-        { status: 401 },
-      );
-    }
+    const auth = await requireAdminAuthorization("exam-results");
+    if (!auth.ok) return auth.response;
+    const admin = auth.admin;
 
     const contentLength = request.headers.get("content-length");
     if (contentLength) {

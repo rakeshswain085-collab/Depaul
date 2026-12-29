@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Photo Gallery",
   description:
-    "Photographs of the campus, activities, events and memories of De-Paul Senior Secondary School, Asika.",
+    "Photographs of the campus, activities, events and memories of De-Paul Senior Secondary School.",
 };
 
 export default async function GalleryPage() {

@@ -9,7 +9,7 @@ import { FACILITIES } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Facilities",
   description:
-    "Campus facilities at De-Paul Senior Secondary School, Asika – laboratories, library, smart learning, sports and transport.",
+    "Campus facilities at De-Paul Senior Secondary School – laboratories, library, smart learning, and sports.",
 };
 
 export const dynamic = "force-dynamic";
@@ -69,10 +69,10 @@ export default async function FacilitiesPage() {
           {FACILITIES.map((item) => (
             <article
               key={item.title}
-              className="group min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 hover:border-amber-300 hover:shadow-md sm:rounded-2xl sm:p-5 lg:p-6"
+              className="group min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 hover:border-gold-300 hover:shadow-md sm:rounded-2xl sm:p-5 lg:p-6"
             >
               {/* Icon */}
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-lg sm:h-11 sm:w-11 sm:text-xl">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-lg text-navy-700 sm:h-11 sm:w-11 sm:text-xl">
                 {item.icon}
               </div>
 

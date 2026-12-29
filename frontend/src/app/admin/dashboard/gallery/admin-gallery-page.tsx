@@ -10,6 +10,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
+import { compressImageForUpload } from "@/lib/client-image-compress";
 
 type GalleryPhoto = {
   _id?: string;
@@ -114,7 +115,8 @@ export default function AdminGalleryPage() {
   }, []);
 
   useEffect(() => {
-    void loadPhotos();
+    const pending = window.setTimeout(() => void loadPhotos(), 0);
+    return () => window.clearTimeout(pending);
   }, [loadPhotos]);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -129,28 +131,17 @@ export default function AdminGalleryPage() {
       return;
     }
 
-    const allowed = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/gif",
-    ];
-
-    const invalid = selected.find((file) => !allowed.includes(file.type));
-
-    if (invalid) {
-      setError(`${invalid.name}: use JPG, PNG, WEBP or GIF.`);
-      setFiles([]);
-      event.target.value = "";
-      return;
-    }
-
-    const oversized = selected.find(
-      (file) => file.size === 0 || file.size > 10 * 1024 * 1024,
+    const invalid = selected.find(
+      (file) =>
+        (!file.type.startsWith("image/") &&
+          !/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif|tiff?)$/i.test(
+            file.name,
+          )) ||
+        file.size === 0,
     );
 
-    if (oversized) {
-      setError(`${oversized.name} is empty or exceeds the 10 MB limit.`);
+    if (invalid) {
+      setError(`${invalid.name} is empty or not a supported image file.`);
       setFiles([]);
       event.target.value = "";
       return;
@@ -201,22 +192,30 @@ export default function AdminGalleryPage() {
       return;
     }
 
-    const formData = new FormData();
-    formData.append("sourceMode", sourceMode);
-    formData.append("year", String(year));
-    formData.append("category", category);
-    formData.append("title", title.trim());
-    formData.append("caption", caption.trim());
-
-    if (sourceMode === "upload") {
-      files.forEach((file) => formData.append("images", file));
-    } else {
-      formData.append("imageUrls", urls.join("\n"));
-    }
-
     setUploading(true);
 
     try {
+      const formData = new FormData();
+      formData.append("sourceMode", sourceMode);
+      formData.append("year", String(year));
+      formData.append("category", category);
+      formData.append("title", title.trim());
+      formData.append("caption", caption.trim());
+
+      if (sourceMode === "upload") {
+        const compressedFiles = await Promise.all(
+          files.map((file) =>
+            compressImageForUpload(file, {
+              maxDimension: 1920,
+              maxBytes: 2.5 * 1024 * 1024,
+            }),
+          ),
+        );
+        compressedFiles.forEach((file) => formData.append("images", file));
+      } else {
+        formData.append("imageUrls", urls.join("\n"));
+      }
+
       const response = await fetch("/api/admin/gallery", {
         method: "POST",
         body: formData,
@@ -519,14 +518,13 @@ export default function AdminGalleryPage() {
                     Choose photos from your computer
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    JPG, PNG, WEBP or GIF · Maximum 10 MB per image · Up to 20
-                    images
+                    Any image format or size (auto-compressed) · Up to 20 images
                   </p>
                   <input
                     ref={fileInputRef}
                     id="gallery-images"
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/*"
                     multiple
                     onChange={handleFileChange}
                     className="mx-auto mt-4 block w-full max-w-sm text-sm file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2.5 file:font-semibold file:text-white"

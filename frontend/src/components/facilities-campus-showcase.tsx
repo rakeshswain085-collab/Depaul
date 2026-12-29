@@ -139,7 +139,7 @@ function CampusShowcaseCard({ item }: { item: ShowcaseItem }) {
           <p className="mt-1.5 text-xs leading-5 text-slate-600 sm:mt-2 sm:text-sm sm:leading-6">
             {item.description}
           </p>
-          <p className="mt-3 text-xs font-bold text-blue-700 group-hover:text-blue-900">
+          <p className="mt-3 text-xs font-bold text-navy-700 group-hover:text-navy-900">
             View all photos →
           </p>
         </div>

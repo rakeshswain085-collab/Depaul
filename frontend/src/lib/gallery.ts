@@ -1,9 +1,6 @@
 import "server-only";
 import { query } from "@/lib/database";
-import {
-  getStaticGalleryPhotos,
-  type GalleryPhoto,
-} from "@/lib/queries";
+import type { GalleryPhoto } from "@/lib/queries";
 
 type GalleryRow = {
   id: string;
@@ -22,7 +19,7 @@ export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
        order by year desc, created_at desc`,
     );
 
-    const databasePhotos = rows
+    return rows
       .filter((photo) => Boolean(photo.imageUrl))
       .map((photo) => ({
         id: photo.id,
@@ -33,12 +30,8 @@ export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
         year: photo.year,
         sortOrder: 0,
       }));
-
-    return databasePhotos.length > 0
-      ? databasePhotos
-      : getStaticGalleryPhotos();
   } catch (error) {
     console.error("Unable to load gallery from Supabase:", error);
-    return getStaticGalleryPhotos();
+    return [];
   }
 }

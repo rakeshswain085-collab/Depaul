@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
-import { getCurrentAdmin } from "@/lib/auth";
+import { hasAdminPermission } from "@/lib/admin-permissions";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { query } from "@/lib/database";
 import {
   deleteStorageFile,
@@ -9,11 +11,12 @@ import {
   uploadStorageFile,
 } from "@/lib/storage";
 import { isSiteImageKey } from "@/lib/site-images";
+import { invalidateSiteImagesCache } from "@/lib/website-settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 100 * 1024 * 1024;
 
 function fail(message: string, status = 400) {
   return NextResponse.json({ success: false, message }, { status });
@@ -21,19 +24,32 @@ function fail(message: string, status = 400) {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) return fail("Unauthorized.", 401);
-
+    const auth = await requireAdminAuthorization();
+    if (!auth.ok) return auth.response;
     const formData = await request.formData();
     const slot = formData.get("slot");
     const file = formData.get("file");
     if (typeof slot !== "string" || !isSiteImageKey(slot)) {
       return fail("Choose a valid website image section.");
     }
+
+    const canEditLeadershipPortrait =
+      (slot === "chairman" || slot === "principal") &&
+      hasAdminPermission(auth.admin, "leadership-messages");
+
+    if (
+      !hasAdminPermission(auth.admin, "settings") &&
+      !hasAdminPermission(auth.admin, "web-design") &&
+      !hasAdminPermission(auth.admin, "images") &&
+      !canEditLeadershipPortrait
+    ) {
+      return fail("You do not have permission to update website images.", 403);
+    }
     if (!(file instanceof File) || file.size < 1) {
       return fail("Select an image to upload.");
     }
     if (file.size > MAX_IMAGE_SIZE) {
-      return fail("Image files must be 10 MB or smaller.");
+      return fail("Image files must be 100 MB or smaller.");
     }
     if (!file.type.startsWith("image/")) {
       return fail("Only image files can be uploaded here.");
@@ -42,7 +58,7 @@ export async function POST(request: NextRequest) {
     const input = Buffer.from(await file.arrayBuffer());
     let output: Buffer;
     try {
-      output = await sharp(input, { limitInputPixels: 40_000_000 })
+      output = await sharp(input, { limitInputPixels: 200_000_000 })
         .rotate()
         .resize({
           width: 2400,
@@ -57,7 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     const current = await query<{ storagePath: string }>(
-      "select storage_path as \"storagePath\" from website_images where slot = $1",
+      'select storage_path as "storagePath" from website_images where slot = $1',
       [slot],
     );
     const storagePath = `${slot}/${randomUUID()}.webp`;
@@ -84,7 +100,10 @@ export async function POST(request: NextRequest) {
       try {
         await deleteStorageFile("site-images", storagePath);
       } catch (cleanupError) {
-        console.error("Failed to clean up an unreferenced website image:", cleanupError);
+        console.error(
+          "Failed to clean up an unreferenced website image:",
+          cleanupError,
+        );
       }
       throw new Error("Image uploaded but could not be saved. Please retry.");
     }
@@ -97,6 +116,9 @@ export async function POST(request: NextRequest) {
         console.error("Failed to remove the replaced website image:", error);
       }
     }
+
+    invalidateSiteImagesCache();
+    revalidatePath("/", "layout");
 
     return NextResponse.json({
       success: true,

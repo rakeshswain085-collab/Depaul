@@ -1,31 +1,12 @@
 import { NextResponse } from "next/server";
-import { query } from "@/lib/database";
-import { publicStorageUrl } from "@/lib/storage";
-import {
-  DEFAULT_SITE_IMAGES,
-  isSiteImageKey,
-  type SiteImageKey,
-} from "@/lib/site-images";
+import { DEFAULT_SITE_IMAGES } from "@/lib/site-images";
+import { getInitialSiteImages } from "@/lib/website-settings";
 
 export const dynamic = "force-dynamic";
 
-type SiteImageRow = {
-  slot: string;
-  storagePath: string;
-};
-
 export async function GET() {
   try {
-    const { rows } = await query<SiteImageRow>(
-      `select slot, storage_path as "storagePath" from website_images`,
-    );
-    const images: Record<SiteImageKey, string> = { ...DEFAULT_SITE_IMAGES };
-
-    for (const row of rows) {
-      if (isSiteImageKey(row.slot) && row.storagePath) {
-        images[row.slot] = publicStorageUrl("site-images", row.storagePath);
-      }
-    }
+    const images = await getInitialSiteImages();
 
     return NextResponse.json(
       { success: true, images },

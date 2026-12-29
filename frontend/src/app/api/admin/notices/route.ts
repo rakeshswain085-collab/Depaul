@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,9 +47,8 @@ function validDate(value: string) {
 
 export async function GET() {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("notices");
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<NoticeRow>(
       `select ${NOTICE_FIELDS}
@@ -69,9 +68,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("notices");
+    if (!auth.ok) return auth.response;
 
     const body = await request.json();
     const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -119,9 +117,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("notices");
+    if (!auth.ok) return auth.response;
 
     const body = await request.json();
     const id = typeof body.id === "string" ? body.id.trim() : "";
@@ -193,9 +190,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("notices");
+    if (!auth.ok) return auth.response;
 
     const id = request.nextUrl.searchParams.get("id")?.trim() ?? "";
 

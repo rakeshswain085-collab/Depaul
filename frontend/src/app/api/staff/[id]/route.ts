@@ -1,3 +1,4 @@
+import {getCurrentAdmin} from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 import { deleteStorageFile, publicStorageUrl } from "@/lib/storage";
@@ -52,6 +53,7 @@ function serializeStaff(row: StaffRow) {
 }
 
 export async function PATCH(request: NextRequest, context: Context) {
+ if(!await getCurrentAdmin())return new Response(null,{status:403});
   try {
     const { id } = await context.params;
     if (!id || id.length > 100) return responseError("Invalid staff ID.", 400);
@@ -128,6 +130,7 @@ export async function PATCH(request: NextRequest, context: Context) {
 }
 
 export async function DELETE(_request: NextRequest, context: Context) {
+ if(!await getCurrentAdmin())return new Response(null,{status:403});
   try {
     const { id } = await context.params;
     if (!id || id.length > 100) return responseError("Invalid staff ID.", 400);

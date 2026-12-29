@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -137,10 +137,9 @@ function parseDraftStudent(
 }
 
 export async function POST(request: NextRequest) {
-  const admin = await getCurrentAdmin();
-  if (!admin) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireAdminAuthorization("exam-results");
+  if (!auth.ok) return auth.response;
+  const admin = auth.admin;
 
   let body: unknown;
   try {

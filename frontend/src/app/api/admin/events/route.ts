@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -122,15 +122,14 @@ function responseError(error: string, status = 400) {
   return NextResponse.json({ success: false, error }, { status });
 }
 
-async function isAdmin() {
-  return Boolean(await getCurrentAdmin());
+async function checkEventsAuth() {
+  return requireAdminAuthorization("events");
 }
 
 export async function GET() {
   try {
-    if (!(await isAdmin())) {
-      return responseError("Unauthorized.", 401);
-    }
+    const auth = await checkEventsAuth();
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<EventRow>(
       `select ${EVENT_FIELDS}
@@ -150,9 +149,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await isAdmin())) {
-      return responseError("Unauthorized.", 401);
-    }
+    const auth = await checkEventsAuth();
+    if (!auth.ok) return auth.response;
 
     const validated = validatePayload(await request.json());
     if (!validated.ok) {
@@ -188,9 +186,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await isAdmin())) {
-      return responseError("Unauthorized.", 401);
-    }
+    const auth = await checkEventsAuth();
+    if (!auth.ok) return auth.response;
 
     const body: unknown = await request.json();
     if (!body || typeof body !== "object") {
@@ -253,9 +250,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await isAdmin())) {
-      return responseError("Unauthorized.", 401);
-    }
+    const auth = await checkEventsAuth();
+    if (!auth.ok) return auth.response;
 
     const id = request.nextUrl.searchParams.get("id")?.trim() ?? "";
     if (!id || id.length > 100) {

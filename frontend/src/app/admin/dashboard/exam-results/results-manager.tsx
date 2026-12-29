@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SCHOOL_CLASSES } from "@/lib/school-classes";
 
-type Examination = {
+export type Examination = {
   academicYear: string;
   className: string;
   examinationKey: string;
@@ -16,7 +16,7 @@ type Examination = {
   updatedAt: string | null;
 };
 
-type ImportHistory = {
+export type ImportHistory = {
   id: string;
   fileName: string;
   status: "Draft" | "Validating" | "Ready to Publish" | "Published" | "Failed";
@@ -147,7 +147,19 @@ const YEARS = [
   "2021-22",
 ];
 
-export default function ExamResultsManager() {
+export default function ExamResultsManager({
+  initialExaminations,
+  initialImportHistory,
+  initialError = "",
+}: {
+  initialExaminations?: Examination[];
+  initialImportHistory?: ImportHistory[];
+  initialError?: string;
+} = {}) {
+  const hasInitialData =
+    initialExaminations !== undefined && initialImportHistory !== undefined;
+  const didSkipInitialFetch = useRef(false);
+
   const [academicYear, setAcademicYear] = useState("2026-27");
   const [className, setClassName] = useState("10");
   const [examinationName, setExaminationName] = useState("");
@@ -155,14 +167,20 @@ export default function ExamResultsManager() {
 
   const [filterYear, setFilterYear] = useState("");
   const [filterClass, setFilterClass] = useState("");
-  const [examinations, setExaminations] = useState<Examination[]>([]);
-  const [importHistory, setImportHistory] = useState<ImportHistory[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [examinations, setExaminations] = useState<Examination[]>(
+    initialExaminations ?? [],
+  );
+  const [importHistory, setImportHistory] = useState<ImportHistory[]>(
+    initialImportHistory ?? [],
+  );
+  const [loading, setLoading] = useState(!hasInitialData && !initialError);
   const [busy, setBusy] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [status, setStatus] = useState<ApiResponse | null>(null);
+  const [status, setStatus] = useState<ApiResponse | null>(
+    initialError ? { success: false, message: initialError } : null,
+  );
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [importMode, setImportMode] = useState<"update" | "replace">("update");
   const [selectedClasses, setSelectedClasses] = useState<string[]>([]);
@@ -203,8 +221,12 @@ export default function ExamResultsManager() {
   }, [filterYear, filterClass]);
 
   useEffect(() => {
+    if ((hasInitialData || Boolean(initialError)) && !didSkipInitialFetch.current) {
+      didSkipInitialFetch.current = true;
+      return;
+    }
     void loadExaminations();
-  }, [loadExaminations]);
+  }, [hasInitialData, initialError, loadExaminations]);
 
   async function previewImport() {
     setStatus(null);

@@ -2,7 +2,7 @@ export const SITE_IMAGE_SLOTS = [
   {
     key: "schoolLogo",
     label: "School logo",
-    description: "Header, footer, and school identity card.",
+    description: "Header, footer, browser tab icon, and school identity card.",
     defaultPath: "/images/school-logo.png",
   },
   {

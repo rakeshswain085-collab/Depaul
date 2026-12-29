@@ -176,7 +176,7 @@ export default function PublicResultsAcademics() {
     <div className="space-y-6">
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div>
-          <h2 className="text-lg font-bold text-[#10264b]">
+          <h2 className="text-lg font-bold text-navy-900">
             Last Three Years’ Board Examination Results
           </h2>
           <p className="mt-1 text-sm leading-6 text-slate-500">
@@ -273,7 +273,7 @@ export default function PublicResultsAcademics() {
           </span>
 
           <span className="min-w-0">
-            <span className="block text-base font-bold text-[#10264b]">
+            <span className="block text-base font-bold text-navy-900">
               Examination Results
             </span>
             <span className="mt-1 block text-sm leading-6 text-slate-500">
@@ -309,13 +309,13 @@ export default function PublicResultsAcademics() {
               className="group flex min-h-[112px] items-center gap-5 rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md sm:px-6"
             >
               {/* Number badge */}
-              <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl bg-[#eef3fb] text-xl font-bold text-[#10264b]">
+              <span className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-2xl bg-navy-50 text-xl font-bold text-navy-900">
                 {String(index + 1).padStart(2, "0")}
               </span>
 
               {/* Title and description */}
               <span className="min-w-0 flex-1">
-                <span className="block break-words text-base font-bold leading-6 text-[#10264b] transition-colors group-hover:text-amber-700">
+                <span className="block break-words text-base font-bold leading-6 text-navy-900 transition-colors group-hover:text-gold-600">
                   {record.title?.trim() ||
                     record.fileName?.trim() ||
                     `Academic Record ${index + 1}`}

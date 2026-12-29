@@ -82,7 +82,7 @@ export function HomeStaffSection() {
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-600">
             The people who inspire
           </p>
-          <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight text-[#10264b] sm:text-4xl">
+          <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight text-navy-900 sm:text-4xl">
             Meet Our Teachers
           </h2>
           <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">
@@ -131,11 +131,11 @@ export function HomeStaffSection() {
               return (
                 <div key={category}>
                   <div className="mb-5 flex items-center gap-3">
-                    <span className="h-7 w-1 rounded-full bg-amber-400" />
-                    <h3 className="text-xl font-bold text-[#10264b] sm:text-2xl">
+                    <span className="h-7 w-1 rounded-full bg-gold-400" />
+                    <h3 className="text-xl font-bold text-navy-900 sm:text-2xl">
                       {category}
                     </h3>
-                    <span className="rounded-full bg-[#10264b]/[0.06] px-3 py-1 text-xs font-semibold text-[#10264b]">
+                    <span className="rounded-full bg-navy-50 px-3 py-1 text-xs font-semibold text-navy-800">
                       {people.length}
                     </span>
                   </div>
@@ -164,7 +164,7 @@ export function HomeStaffSection() {
                                 className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
                               />
                             ) : (
-                              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#10264b] text-3xl font-bold text-white">
+                              <div className="flex h-24 w-24 items-center justify-center rounded-full bg-navy-900 text-3xl font-bold text-white">
                                 {person.name
                                   .split(/\s+/)
                                   .filter(Boolean)
@@ -205,7 +205,7 @@ export function HomeStaffSection() {
         <div className="mt-10 text-center">
           <a
             href="/mandatory-disclosure"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#10264b] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#193967]"
+            className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-navy-800"
           >
             View Mandatory Disclosure
             <span aria-hidden="true">→</span>

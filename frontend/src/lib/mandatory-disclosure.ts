@@ -1,12 +1,7 @@
-
-import mongoose from "mongoose";
-import { GridFSBucket, ObjectId } from "mongodb";
-import { connectDB } from "../../database/mongodb";
-
 export const DISCLOSURE_COLLECTION = "mandatory_disclosures";
 export const DISCLOSURE_CONTENT_COLLECTION =
   "mandatory_disclosure_content";
-export const DISCLOSURE_BUCKET = "mandatoryDisclosureFiles";
+export const DISCLOSURE_BUCKET = "mandatory-disclosure-files";
 export const MAX_DISCLOSURE_FILE_SIZE = 10 * 1024 * 1024;
 
 export const DISCLOSURE_CATEGORIES = [
@@ -119,34 +114,7 @@ export type DisclosureContent = {
   updatedAt?: Date;
 };
 
-export async function getDisclosureDatabase() {
-  await connectDB();
-
-  const db = mongoose.connection.db;
-
-  if (!db) {
-    throw new Error("MongoDB connection is not ready.");
-  }
-
-  return db;
-}
-
-export async function getDisclosureBucket() {
-  const db = await getDisclosureDatabase();
-
-  return new GridFSBucket(db, {
-    bucketName: DISCLOSURE_BUCKET,
-  });
-}
-
-export function isValidObjectId(value: string): boolean {
-  return /^[a-f\d]{24}$/i.test(value);
-}
-
-function toStringValue(
-  value: unknown,
-  fallback = ""
-): string {
+function toStringValue(value: unknown, fallback = ""): string {
   if (value === null || value === undefined) {
     return fallback;
   }
@@ -155,19 +123,12 @@ function toStringValue(
 }
 
 function toISOString(value: unknown): string {
-  if (
-    value instanceof Date &&
-    !Number.isNaN(value.getTime())
-  ) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return value.toISOString();
   }
 
-  if (
-    typeof value === "string" ||
-    typeof value === "number"
-  ) {
+  if (typeof value === "string" || typeof value === "number") {
     const date = new Date(value);
-
     if (!Number.isNaN(date.getTime())) {
       return date.toISOString();
     }
@@ -177,39 +138,24 @@ function toISOString(value: unknown): string {
 }
 
 export function toDisclosureResponse(
-  doc: Record<string, unknown>
+  doc: Record<string, unknown>,
 ): MandatoryDisclosure {
-  const rawId = doc._id;
-  const rawFileId = doc.fileId;
-
-  const id =
-    rawId instanceof ObjectId
-      ? rawId.toHexString()
-      : toStringValue(rawId);
-
-  const fileId =
-    rawFileId instanceof ObjectId
-      ? rawFileId.toHexString()
-      : toStringValue(rawFileId);
+  const id = toStringValue(doc._id ?? doc.id);
+  const fileId = toStringValue(doc.fileId ?? doc.filePath ?? doc.file_path);
 
   return {
     _id: id,
     title: toStringValue(doc.title),
-    category: toStringValue(
-      doc.category,
-      "General Documents"
-    ),
+    category: toStringValue(doc.category, "General Documents"),
     description: toStringValue(doc.description),
-    academicYear: toStringValue(doc.academicYear),
+    academicYear: toStringValue(doc.academicYear ?? doc.academic_year),
     fileId,
-    fileName: toStringValue(doc.fileName),
+    fileName: toStringValue(doc.fileName ?? doc.file_name),
     contentType: "application/pdf",
-    fileSize: Number(doc.fileSize ?? 0),
+    fileSize: Number(doc.fileSize ?? doc.file_size ?? 0),
     published: doc.published === true,
-    createdAt: toISOString(doc.createdAt),
-    updatedAt: toISOString(doc.updatedAt),
-    fileUrl: fileId
-      ? `/api/mandatory-disclosure/file/${fileId}`
-      : "",
+    createdAt: toISOString(doc.createdAt ?? doc.created_at),
+    updatedAt: toISOString(doc.updatedAt ?? doc.updated_at),
+    fileUrl: id ? `/api/mandatory-disclosure/file/${encodeURIComponent(id)}` : "",
   };
 }

@@ -1,9 +1,6 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "../../../../../../database/mongodb";
-import mongoose from "mongoose";
-import { GridFSBucket, ObjectId } from "mongodb";
-import { Readable } from "stream";
+import { query } from "@/lib/database";
+import { downloadStorageFile } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,82 +9,43 @@ type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
-export async function GET(
-  _request: NextRequest,
-  context: RouteContext
-) {
+export async function GET(_request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;
+    const cleanId = id.trim();
+    if (!cleanId || cleanId.length > 100) {
+      return NextResponse.json({ error: "Invalid image ID." }, { status: 400 });
+    }
 
-    // A MongoDB ObjectId must contain exactly 24 hexadecimal characters.
-    if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+    const { rows } = await query<{ storagePath: string | null; imageUrl: string }>(
+      `select storage_path as "storagePath", image_url as "imageUrl"
+       from gallery
+       where id = $1 or storage_path = $1
+       limit 1`,
+      [cleanId],
+    );
+
+    const row = rows[0];
+    if (!row?.storagePath) {
       return NextResponse.json(
-        {
-          error: "Invalid image ID.",
-          message:
-            "The image ID must contain exactly 24 hexadecimal characters.",
-        },
-        { status: 400 }
+        { error: "Image not found in Supabase storage." },
+        { status: 404 },
       );
     }
 
-    const imageId = new ObjectId(id);
-
-    await connectDB();
-
-    const db = mongoose.connection.db;
-
-    if (!db) {
-      return NextResponse.json(
-        { error: "Database connection is unavailable." },
-        { status: 500 }
-      );
-    }
-
-    const bucket = new GridFSBucket(db, {
-      bucketName: "galleryImages",
-    });
-
-    // Confirm the image exists before opening the download stream.
-    const file = await db
-      .collection("galleryImages.files")
-      .findOne({ _id: imageId });
-
+    const file = await downloadStorageFile("gallery-images", row.storagePath);
     if (!file) {
-      return NextResponse.json(
-        { error: "Image not found in GridFS." },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Image not found." }, { status: 404 });
     }
 
-    const contentType =
-      typeof file.metadata?.contentType === "string"
-        ? file.metadata.contentType
-        : "application/octet-stream";
+    const contentType = file.headers.get("content-type") || "image/webp";
+    const bytes = await file.arrayBuffer();
 
-    // Only serve supported image formats.
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "image/gif",
-      "image/avif",
-    ];
-
-    if (!allowedTypes.includes(contentType.toLowerCase())) {
-      return NextResponse.json(
-        { error: "Unsupported image content type." },
-        { status: 415 }
-      );
-    }
-
-    const downloadStream = bucket.openDownloadStream(imageId);
-    const webStream = Readable.toWeb(downloadStream) as ReadableStream;
-
-    return new Response(webStream, {
+    return new NextResponse(bytes, {
       status: 200,
       headers: {
         "Content-Type": contentType,
+        "Content-Length": String(bytes.byteLength),
         "Content-Disposition": "inline",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=3600",
@@ -95,10 +53,9 @@ export async function GET(
     });
   } catch (error) {
     console.error("Gallery image API error:", error);
-
     return NextResponse.json(
       { error: "Unable to load image." },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

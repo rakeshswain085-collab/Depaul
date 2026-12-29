@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,109 +23,71 @@ function unauthorized() {
 
 // GET: List uploaded examinations, filtered by academic year and class.
 export async function GET(request: Request) {
-  const admin = await getCurrentAdmin();
-  if (!admin) return unauthorized();
+  const auth = await requireAdminAuthorization("exam-results");
+  if (!auth.ok) return auth.response;
 
   try {
     const params = new URL(request.url).searchParams;
     const academicYear = getText(params.get("academicYear"));
     const className = getText(params.get("className"));
 
-    const records = (await query<{
+    const groupedRows = (await query<{
       academicYear: string;
       className: string;
       examinationKey: string;
       examinationName: string;
+      studentCount: number;
+      publishedCount: number;
       published: boolean;
       publishedAt: string | null;
       createdAt: string | null;
       updatedAt: string | null;
     }>(
-      `select academic_year as "academicYear", class_name as "className", examination_key as "examinationKey", examination_name as "examinationName", published, published_at as "publishedAt", created_at as "createdAt", updated_at as "updatedAt" from school_exam_results where ($1='' or academic_year=$1) and ($2='' or class_name=$2) order by academic_year desc, updated_at desc limit 10000`,
+      `select academic_year as "academicYear",
+              class_name as "className",
+              examination_key as "examinationKey",
+              max(examination_name) as "examinationName",
+              count(*)::int as "studentCount",
+              count(*) filter (where published)::int as "publishedCount",
+              bool_or(published) as published,
+              max(published_at) as "publishedAt",
+              min(created_at) as "createdAt",
+              max(updated_at) as "updatedAt"
+       from school_exam_results
+       where ($1 = '' or academic_year = $1)
+         and ($2 = '' or class_name = $2)
+       group by academic_year, class_name, examination_key
+       order by academic_year desc, max(updated_at) desc`,
       [academicYear, className],
     )).rows;
 
-    // Each examination may contain many student documents.
-    // Group them into one examination entry for the admin dashboard.
-    const grouped = new Map<
-      string,
-      {
-        academicYear: string;
-        className: string;
-        examinationKey: string;
-        examinationName: string;
-        studentCount: number;
-        publishedCount: number;
-        published: boolean;
-        publishedAt: string | null;
-        createdAt: string | null;
-        updatedAt: string | null;
-      }
-    >();
-
-    for (const record of records) {
-      const key = [
-        record.academicYear,
-        record.className,
-        record.examinationKey,
-      ].join("::");
-
-      const existing = grouped.get(key);
-
-      if (existing) {
-        existing.studentCount += 1;
-
-        if (record.published) {
-          existing.publishedCount += 1;
-        }
-
-        existing.published =
-          existing.published || Boolean(record.published);
-
-        if (
-          record.publishedAt &&
-          (!existing.publishedAt ||
-            new Date(record.publishedAt) > new Date(existing.publishedAt))
-        ) {
-          existing.publishedAt = record.publishedAt;
-        }
-
-        if (
-          record.updatedAt &&
-          (!existing.updatedAt ||
-            new Date(record.updatedAt) > new Date(existing.updatedAt))
-        ) {
-          existing.updatedAt = record.updatedAt;
-        }
-
-        continue;
-      }
-
-      grouped.set(key, {
+    const examinations = groupedRows
+      .map((record) => ({
         academicYear: record.academicYear,
         className: record.className,
         examinationKey: record.examinationKey,
         examinationName: record.examinationName,
-        studentCount: 1,
-        publishedCount: record.published ? 1 : 0,
+        studentCount: Number(record.studentCount ?? 0),
+        publishedCount: Number(record.publishedCount ?? 0),
         published: Boolean(record.published),
         publishedAt: record.publishedAt ?? null,
         createdAt: record.createdAt ?? null,
         updatedAt: record.updatedAt ?? null,
+      }))
+      .sort((a, b) => {
+        const yearOrder = b.academicYear.localeCompare(a.academicYear);
+        if (yearOrder !== 0) return yearOrder;
+
+        const classOrder = a.className.localeCompare(b.className, undefined, {
+          numeric: true,
+        });
+        if (classOrder !== 0) return classOrder;
+
+        return (
+          (b.updatedAt ? new Date(b.updatedAt).getTime() : 0) -
+          (a.updatedAt ? new Date(a.updatedAt).getTime() : 0)
+        );
       });
-    }
-
-    const examinations = Array.from(grouped.values()).sort((a, b) => {
-      const yearOrder = b.academicYear.localeCompare(a.academicYear);
-      if (yearOrder !== 0) return yearOrder;
-
-      const classOrder = a.className.localeCompare(b.className, undefined, {
-        numeric: true,
-      });
-      if (classOrder !== 0) return classOrder;
-
-      return (b.updatedAt ? new Date(b.updatedAt).getTime() : 0) - (a.updatedAt ? new Date(a.updatedAt).getTime() : 0);
-    });
     const importHistory = (await query<{
       id: string;
       fileName: string;
@@ -164,8 +126,8 @@ export async function GET(request: Request) {
 
 // PATCH: Publish, unpublish, or delete an entire examination.
 export async function PATCH(request: Request) {
-  const admin = await getCurrentAdmin();
-  if (!admin) return unauthorized();
+  const auth = await requireAdminAuthorization("exam-results");
+  if (!auth.ok) return auth.response;
 
   try {
     const body: unknown = await request.json();

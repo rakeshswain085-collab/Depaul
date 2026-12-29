@@ -1,0 +1,41 @@
+name: ERP checks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm --prefix frontend run lint
+      - run: npm run backend:typecheck
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/checks" --ignore-scripts @electric-sql/pglite@0.6.4
+          NODE_PATH="$RUNNER_TEMP/checks/node_modules" node --test scripts/operations.test.cjs
+      - run: npm run frontend:build
+        env:
+          DATABASE_URL: postgresql://postgres:offline@db.invalid.supabase.co/postgres
+          SUPABASE_URL: https://invalid.supabase.co
+          MONGODB_URI: mongodb://127.0.0.1:1/test
+          NEXT_TELEMETRY_DISABLED: '1'
+  source-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v4

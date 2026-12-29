@@ -7,7 +7,7 @@ import { ACHIEVEMENTS } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Achievements & Activities",
   description:
-    "Student achievements in academics, sports, cultural activities and science innovation at De-Paul Senior Secondary School, Asika.",
+    "Student achievements in academics, sports, cultural activities and science innovation at De-Paul Senior Secondary School.",
 };
 
 const ACTIVITIES = [
@@ -41,17 +41,13 @@ export default function AchievementsPage() {
 
         <div className="mt-5 grid grid-cols-2 items-stretch gap-2.5 sm:mt-7 sm:gap-4 lg:mt-9 lg:grid-cols-4 lg:gap-5">
           {ACHIEVEMENTS.map((item) => (
-            <div
+            <InfoCard
               key={item.title}
-              className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-300 hover:border-amber-300 hover:shadow-md sm:rounded-2xl sm:p-4 lg:p-5"
+              icon={item.icon}
+              title={item.title}
             >
-              <InfoCard
-                icon={item.icon}
-                title={item.title}
-              >
-                {item.description}
-              </InfoCard>
-            </div>
+              {item.description}
+            </InfoCard>
           ))}
         </div>
       </Section>

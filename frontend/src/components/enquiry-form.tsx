@@ -2,7 +2,8 @@
 "use client";
 
 import { useState } from "react";
-import { SCHOOL } from "@/lib/site";
+import { useWebsiteSettings } from "@/components/website-settings-provider";
+import { toPhoneHref } from "@/lib/website-settings-schema";
 
 const SUBJECTS = [
   "Admission Enquiry",
@@ -12,7 +13,6 @@ const SUBJECTS = [
   "Class Availability",
   "Age Eligibility",
   "Transfer Certificate",
-  "Transport Facility",
   "School Timings",
   "Academic Information",
   "General Enquiry",
@@ -20,6 +20,8 @@ const SUBJECTS = [
 ];
 
 export function EnquiryForm() {
+  const settings = useWebsiteSettings();
+  const phoneHref = toPhoneHref(settings.phone);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -83,7 +85,7 @@ export function EnquiryForm() {
       setError(
         err instanceof Error
           ? err.message
-          : `Unable to submit your enquiry. Please contact ${SCHOOL.email}.`,
+          : `Unable to submit your enquiry. Please contact ${settings.email}.`,
       );
     } finally {
       setLoading(false);
@@ -218,10 +220,11 @@ export function EnquiryForm() {
       <p className="mt-3 text-xs leading-relaxed text-slate-500">
         Prefer to call? Contact the school office at{" "}
         <a
-          href={`tel:${SCHOOL.phoneHref}`}
+          href={`tel:${phoneHref}`}
+          data-setting-key="phone"
           className="font-semibold text-navy-700 hover:underline"
         >
-          {SCHOOL.phone}
+          {settings.phone}
         </a>
         .
       </p>

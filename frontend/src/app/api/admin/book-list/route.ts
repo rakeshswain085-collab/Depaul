@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { query } from "@/lib/database";
 import { compareSchoolClasses } from "@/lib/school-classes";
 import type { QueryResultRow } from "pg";
@@ -112,9 +112,8 @@ function isClientError(error: unknown) {
 
 export async function GET() {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized.", 401);
-    }
+    const auth = await requireAdminAuthorization("book-list");
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<BookRow>(
       `select ${BOOK_COLUMNS} from school_books order by subject, title`,
@@ -135,9 +134,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized.", 401);
-    }
+    const auth = await requireAdminAuthorization("book-list");
+    if (!auth.ok) return auth.response;
 
     const payload = parseBookPayload(await request.json());
     if (
@@ -188,9 +186,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized.", 401);
-    }
+    const auth = await requireAdminAuthorization("book-list");
+    if (!auth.ok) return auth.response;
 
     const body: unknown = await request.json();
     if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -252,9 +249,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized.", 401);
-    }
+    const auth = await requireAdminAuthorization("book-list");
+    if (!auth.ok) return auth.response;
 
     const id = request.nextUrl.searchParams.get("id")?.trim();
     if (!id) return errorResponse("Book ID is required.");

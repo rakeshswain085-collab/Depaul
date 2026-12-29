@@ -1,3 +1,4 @@
+import {getCurrentAdmin} from "@/lib/auth";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
@@ -9,29 +10,34 @@ import { MAX_STAFF_PHOTO_SIZE, STAFF_PHOTO_BUCKET } from "@/lib/staff";
 
 export const runtime = "nodejs";
 
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
 export async function POST(request: NextRequest) {
+ if(!await getCurrentAdmin())return new Response(null,{status:403});
   try {
     const form = await request.formData();
     const file = form.get("file");
 
-    if (!(file instanceof File)) {
+    if (!(file instanceof File) || file.size <= 0) {
       return NextResponse.json({ error: "Choose a photo to upload." }, { status: 400 });
     }
-    if (!ALLOWED_TYPES.has(file.type)) {
-      return NextResponse.json({ error: "Upload a JPG, PNG, or WebP image." }, { status: 400 });
-    }
-    if (file.size <= 0 || file.size > MAX_STAFF_PHOTO_SIZE) {
-      return NextResponse.json({ error: "Photo must be smaller than 5 MB." }, { status: 400 });
+    if (file.size > MAX_STAFF_PHOTO_SIZE) {
+      return NextResponse.json(
+        { error: "Photo exceeds the 100 MB server upload limit." },
+        { status: 400 },
+      );
     }
 
     const input = Buffer.from(await file.arrayBuffer());
-    const image = sharp(input, { limitInputPixels: 20_000_000 });
-    const metadata = await image.metadata();
-    const expectedFormat = file.type === "image/jpeg" ? "jpeg" : file.type.slice(6);
+    const image = sharp(input, { limitInputPixels: 200_000_000 });
+    const metadata = await image.metadata().catch(() => null);
 
-    if (metadata.format !== expectedFormat) {
+    if (!metadata) {
+      return NextResponse.json(
+        { error: "Upload a valid JPG, PNG, WebP, or browser image." },
+        { status: 400 },
+      );
+    }
+
+    if (!metadata.format) {
       return NextResponse.json({ error: "The uploaded file is not a valid image." }, { status: 400 });
     }
 

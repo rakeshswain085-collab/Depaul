@@ -1,6 +1,8 @@
 
 import { NextResponse } from "next/server";
 import { query } from "@/lib/database";
+import { STAFF_PHOTO_BUCKET } from "@/lib/staff";
+import { publicStorageUrl } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,11 +22,7 @@ type StaffRow = {
 
 function getPhotoUrl(path: string | null) {
   if (!path) return "";
-  const baseUrl = process.env.SUPABASE_URL;
-  if (!baseUrl) throw new Error("SUPABASE_URL is missing from the server environment.");
-
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-  return `${baseUrl.replace(/\/$/, "")}/storage/v1/object/public/staff-photos/${encodedPath}`;
+  return publicStorageUrl(STAFF_PHOTO_BUCKET, path);
 }
 
 export async function GET() {

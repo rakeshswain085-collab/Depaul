@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { SCHOOL_CLASSES } from "@/lib/school-classes";
 
@@ -80,12 +81,6 @@ export default function ResultsPage() {
   );
 
   useEffect(() => {
-    setResult(null);
-    setError("");
-    setExamError("");
-    setExaminations([]);
-    setExamination("");
-
     if (!className || !academicYear) return;
 
     const controller = new AbortController();
@@ -219,7 +214,7 @@ export default function ResultsPage() {
     <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900 sm:px-6">
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 text-center">
-          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-blue-700">
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-navy-700">
             De-Paul Senior Secondary School
           </p>
 
@@ -231,6 +226,15 @@ export default function ResultsPage() {
             Select your academic year, class and examination, then enter
             your roll or serial number to view your published result.
           </p>
+
+          <div className="mt-4">
+            <Link
+              href="/student/login"
+              className="inline-flex items-center gap-2 rounded-full border border-navy-200 bg-white px-4 py-2 text-xs font-semibold text-navy-800 shadow-xs transition hover:border-amber-400 hover:bg-amber-50"
+            >
+              Have a Student Account? Sign in to Student Dashboard &rarr;
+            </Link>
+          </div>
         </header>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
@@ -251,8 +255,11 @@ export default function ResultsPage() {
                     setAcademicYear(event.target.value);
                     setResult(null);
                     setError("");
+                    setExamError("");
+                    setExaminations([]);
+                    setExamination("");
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-navy-600 focus:ring-2 focus:ring-navy-100"
                   required
                 >
                   {ACADEMIC_YEARS.map((year) => (
@@ -278,8 +285,11 @@ export default function ResultsPage() {
                     setClassName(event.target.value);
                     setResult(null);
                     setError("");
+                    setExamError("");
+                    setExaminations([]);
+                    setExamination("");
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-navy-600 focus:ring-2 focus:ring-navy-100"
                   required
                 >
                   <option value="">Select class</option>
@@ -312,7 +322,7 @@ export default function ResultsPage() {
                     setError("");
                   }}
                   disabled={!className || loadingExaminations}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-navy-600 focus:ring-2 focus:ring-navy-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                   required
                 >
                   <option value="">
@@ -359,7 +369,7 @@ export default function ResultsPage() {
                   }}
                   placeholder="Enter your roll or serial number"
                   autoComplete="off"
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-navy-600 focus:ring-2 focus:ring-navy-100"
                   required
                 />
               </div>
@@ -378,7 +388,7 @@ export default function ResultsPage() {
               <button
                 type="submit"
                 disabled={loadingResult || loadingExaminations}
-                className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-navy-800 px-5 py-3 text-sm font-semibold text-white transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loadingResult ? "Checking result..." : "View Result"}
               </button>

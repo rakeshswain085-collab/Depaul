@@ -1,3 +1,6 @@
+import { boundedJson, acceptSource } from "@/lib/gateway";
+import { settings } from "@/lib/published";
+import { limit } from "@/lib/operations";
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
 
@@ -15,6 +18,22 @@ function errorResponse(error: string, status = 400) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (
+      !(await acceptSource(request, "enquiry")) ||
+      !(await limit("enquiry", "global", 60, 60))
+    )
+      return errorResponse("Try later", 429);
+    if (
+      (
+        await query(
+          "select 1 from erp_control where flags && array['readonly','writes','sensitive']",
+        )
+      ).rowCount
+    )
+      return errorResponse("Temporarily closed", 503);
+    const site = await settings();
+    if (site.maintenance || site.admissions === "Closed")
+      return errorResponse("Admissions closed", 403);
     const origin = request.headers.get("origin");
     const host = request.headers.get("host");
 
@@ -24,7 +43,7 @@ export async function POST(request: NextRequest) {
 
     let body: unknown;
     try {
-      body = await request.json();
+      body = await boundedJson(request);
     } catch {
       return errorResponse("Request body must be valid JSON.");
     }
@@ -38,10 +57,8 @@ export async function POST(request: NextRequest) {
     const phoneDigits = phone.replace(/\D/g, "");
     const email =
       typeof data.email === "string" ? data.email.trim().toLowerCase() : "";
-    const subject =
-      typeof data.subject === "string" ? data.subject.trim() : "";
-    const message =
-      typeof data.message === "string" ? data.message.trim() : "";
+    const subject = typeof data.subject === "string" ? data.subject.trim() : "";
+    const message = typeof data.message === "string" ? data.message.trim() : "";
 
     if (!name || name.length > 120) {
       return errorResponse("Enter your name (maximum 120 characters).");
@@ -86,6 +103,9 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.error("Public admission enquiry submission failed:", error);
-    return errorResponse("Unable to submit your enquiry. Please try again.", 500);
+    return errorResponse(
+      "Unable to submit your enquiry. Please try again.",
+      500,
+    );
   }
 }

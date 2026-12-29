@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import {
+  copyTextCrossBrowser,
+  safeScrollIntoView,
+} from "@/lib/browser-compat";
 import { APP_DOWNLOAD, SCHOOL } from "@/lib/site";
 
 type DownloadOptionId = "android" | "playstore" | "ios" | "appstore";
@@ -28,13 +32,11 @@ export function DownloadAppSelector({
   const hasIosDirect = Boolean(APP_DOWNLOAD.iosDirectUrl);
 
   async function handleCopyPortalLink() {
-    const url = origin || "https://frontend-taupe-mu-74.vercel.app";
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedUrl(true);
+    const url = origin || "https://eduschool-website-sable.vercel.app";
+    const ok = await copyTextCrossBrowser(url);
+    setCopiedUrl(ok);
+    if (ok) {
       setTimeout(() => setCopiedUrl(false), 2500);
-    } catch {
-      setCopiedUrl(false);
     }
   }
 
@@ -42,10 +44,7 @@ export function DownloadAppSelector({
     setSelected(id);
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setTimeout(() => {
-        detailsPanelRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
+        safeScrollIntoView(detailsPanelRef.current, true);
       }, 60);
     }
   }
@@ -379,7 +378,7 @@ export function DownloadAppSelector({
                 Android Direct APK · v{APP_DOWNLOAD.version}
               </span>
               <h3 className="mt-2.5 text-xl font-extrabold text-navy-900 sm:text-2xl">
-                Install De-Paul School on Android
+                Install De-Paul Senior Secondary School on Android
               </h3>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
                 Tapping <strong>Android (APK)</strong> starts the download
@@ -524,7 +523,7 @@ export function DownloadAppSelector({
               <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
                 {hasIosDirect
                   ? `Install the ${SCHOOL.shortName} iOS build on your iPhone or iPad using Apple TestFlight / our iOS distribution link.`
-                  : `While the Apple App Store listing is being finalized, iPhone and iPad users can add the De-Paul School app directly to their Home Screen in Safari.`}
+                  : `While the Apple App Store listing is being finalized, iPhone and iPad users can add the De-Paul Senior Secondary School app directly to their Home Screen in Safari.`}
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2.5">

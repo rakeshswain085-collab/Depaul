@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { db, query } from "@/lib/database";
 import { deleteStorageFile } from "@/lib/storage";
 
@@ -43,8 +43,8 @@ function isMissingFacilitiesTable(error: unknown) {
   );
 }
 
-async function isAdmin() {
-  return Boolean(await getCurrentAdmin());
+async function checkFacilitiesAuth() {
+  return requireAdminAuthorization("facilities");
 }
 
 function validatePayload(body: unknown):
@@ -102,7 +102,8 @@ function createSlug(title: string, suffix: string) {
 
 export async function GET() {
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkFacilitiesAuth();
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<FacilityRow>(
       `select ${FACILITY_FIELDS}
@@ -122,7 +123,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkFacilitiesAuth();
+    if (!auth.ok) return auth.response;
 
     const validated = validatePayload(await request.json());
     if (!validated.ok) return errorResponse(validated.error);
@@ -162,7 +164,8 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkFacilitiesAuth();
+    if (!auth.ok) return auth.response;
 
     const body: unknown = await request.json();
     if (!body || typeof body !== "object") {
@@ -208,9 +211,8 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   let storagePaths: string[] = [];
   try {
-    if (!(await isAdmin())) {
-      return errorResponse("Unauthorized.", 401);
-    }
+    const auth = await checkFacilitiesAuth();
+    if (!auth.ok) return auth.response;
 
     const id = request.nextUrl.searchParams.get("id")?.trim() ?? "";
     if (!id || id.length > 100) {

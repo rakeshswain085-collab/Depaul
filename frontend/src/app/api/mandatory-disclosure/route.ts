@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ObjectId } from "mongodb";
-import {
-  DISCLOSURE_COLLECTION,
-  getDisclosureDatabase,
-  toDisclosureResponse,
-} from "@/lib/mandatory-disclosure";
+import { getCurrentAdmin } from "@/lib/auth";
+import { query } from "@/lib/database";
+import { toDisclosureResponse } from "@/lib/mandatory-disclosure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,20 +10,53 @@ function errorResponse(message: string, status = 400) {
   return NextResponse.json({ success: false, message }, { status });
 }
 
+type DisclosureRow = {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  academicYear: string;
+  filePath: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  published: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
 export async function GET() {
   try {
-    const db = await getDisclosureDatabase();
+    if (!(await getCurrentAdmin())) {
+      return errorResponse("Unauthorized.", 401);
+    }
 
-    const documents = await db
-      .collection(DISCLOSURE_COLLECTION)
-      .find({})
-      .sort({ createdAt: -1 })
-      .toArray();
+    const { rows } = await query<DisclosureRow>(
+      `select id, title, category, description,
+              academic_year as "academicYear", file_path as "filePath",
+              file_name as "fileName", content_type as "contentType",
+              file_size as "fileSize", published,
+              created_at as "createdAt", updated_at as "updatedAt"
+       from mandatory_disclosures
+       order by created_at desc`,
+    );
 
     return NextResponse.json({
       success: true,
-      data: documents.map((doc) =>
-        toDisclosureResponse(doc as Record<string, unknown>)
+      data: rows.map((row) =>
+        toDisclosureResponse({
+          id: row.id,
+          title: row.title,
+          category: row.category,
+          description: row.description,
+          academicYear: row.academicYear,
+          fileId: row.filePath,
+          fileName: row.fileName,
+          fileSize: row.fileSize,
+          published: row.published,
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        }),
       ),
     });
   } catch (error) {
@@ -37,6 +67,10 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    if (!(await getCurrentAdmin())) {
+      return errorResponse("Unauthorized.", 401);
+    }
+
     const body = await request.json();
 
     const title = String(body.title ?? "").trim();
@@ -56,7 +90,11 @@ export async function POST(request: NextRequest) {
       return errorResponse("One or more text fields are too long.");
     }
 
-    if (!/^[a-f\d]{24}$/i.test(fileId)) {
+    if (
+      fileId.includes("..") ||
+      fileId.includes("/") ||
+      fileId.includes("\\")
+    ) {
       return errorResponse("Invalid uploaded file ID.");
     }
 
@@ -64,48 +102,46 @@ export async function POST(request: NextRequest) {
       return errorResponse("The PDF must be smaller than 10 MB.");
     }
 
-    const db = await getDisclosureDatabase();
+    const { rows } = await query<DisclosureRow>(
+      `insert into mandatory_disclosures
+         (title, category, description, academic_year, file_path, file_name, content_type, file_size, published)
+       values ($1, $2, $3, $4, $5, $6, 'application/pdf', $7, $8)
+       returning id, title, category, description,
+                 academic_year as "academicYear", file_path as "filePath",
+                 file_name as "fileName", content_type as "contentType",
+                 file_size as "fileSize", published,
+                 created_at as "createdAt", updated_at as "updatedAt"`,
+      [
+        title,
+        category,
+        description,
+        academicYear,
+        fileId,
+        fileName,
+        Math.trunc(fileSize),
+        published,
+      ],
+    );
 
-    const fileExists = await db
-      .collection("mandatoryDisclosureFiles.files")
-      .findOne({
-        _id: new ObjectId(fileId),
-        contentType: "application/pdf",
-      });
-
-    if (!fileExists) {
-      return errorResponse("The uploaded PDF was not found in GridFS.");
-    }
-
-    const now = new Date();
-
-    const document = {
-      title,
-      category,
-      description,
-      academicYear,
-      fileId: new ObjectId(fileId),
-      fileName,
-      contentType: "application/pdf",
-      fileSize,
-      published,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    const result = await db
-      .collection(DISCLOSURE_COLLECTION)
-      .insertOne(document);
-
+    const created = rows[0];
     return NextResponse.json(
       {
         success: true,
         data: toDisclosureResponse({
-          ...document,
-          _id: result.insertedId,
+          id: created.id,
+          title: created.title,
+          category: created.category,
+          description: created.description,
+          academicYear: created.academicYear,
+          fileId: created.filePath,
+          fileName: created.fileName,
+          fileSize: created.fileSize,
+          published: created.published,
+          createdAt: created.createdAt,
+          updatedAt: created.updatedAt,
         }),
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error("Mandatory disclosure POST failed:", error);

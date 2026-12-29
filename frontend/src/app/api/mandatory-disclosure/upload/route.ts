@@ -11,7 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BUCKET = "mandatory-disclosure-files";
-const MAX_INPUT_PIXELS = 40_000_000;
+const MAX_IMAGE_FILE_SIZE = 100 * 1024 * 1024;
+const MAX_INPUT_PIXELS = 200_000_000;
 const IMAGE_EXTENSIONS = new Set([
   ".avif",
   ".gif",
@@ -51,13 +52,25 @@ export async function POST(request: NextRequest) {
     if (!(file instanceof File)) {
       return responseError("Please select a document to upload.", 400);
     }
-    if (file.size < 1 || file.size > MAX_DISCLOSURE_FILE_SIZE) {
-      return responseError("The document must be greater than 0 and no more than 10 MB.", 400);
+
+    const originalName = safeFileName(file.name);
+    const extension = safeExtension(file.name);
+    const isImageFile =
+      file.type.startsWith("image/") || IMAGE_EXTENSIONS.has(extension);
+    const maxAllowedSize = isImageFile
+      ? MAX_IMAGE_FILE_SIZE
+      : MAX_DISCLOSURE_FILE_SIZE;
+
+    if (file.size < 1 || file.size > maxAllowedSize) {
+      return responseError(
+        isImageFile
+          ? "The uploaded image must be greater than 0 and no more than 100 MB."
+          : "The document must be greater than 0 and no more than 10 MB.",
+        400,
+      );
     }
 
     const input = Buffer.from(await file.arrayBuffer());
-    const originalName = safeFileName(file.name);
-    const extension = safeExtension(file.name);
     const isPdf =
       file.type === "application/pdf" ||
       extension === ".pdf" ||
@@ -84,10 +97,7 @@ export async function POST(request: NextRequest) {
       }
       contentType = "application/pdf";
       outputExtension = ".pdf";
-    } else if (
-      file.type.startsWith("image/") ||
-      IMAGE_EXTENSIONS.has(extension)
-    ) {
+    } else if (isImageFile) {
       try {
         const image = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS });
         const metadata = await image.metadata();

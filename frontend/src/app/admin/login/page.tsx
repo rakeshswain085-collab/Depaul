@@ -7,6 +7,7 @@ import { SiteImage } from "@/components/site-image-provider";
 export default function AdminLoginPage() {
   const router = useRouter();
 
+  const [code, setCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,13 +23,15 @@ export default function AdminLoginPage() {
       const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, code }),
       });
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setError(data.error || "Unable to sign in. Please check your credentials.");
+        setError(
+          data.error || "Unable to sign in. Please check your credentials.",
+        );
         return;
       }
 
@@ -105,7 +108,13 @@ export default function AdminLoginPage() {
           <div className="relative mt-10 hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 md:block">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-300/10 text-amber-300">
-                <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  className="h-5 w-5"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                >
                   <path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z" />
                   <path d="m9 12 2 2 4-4" />
                 </svg>
@@ -216,17 +225,31 @@ export default function AdminLoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                     className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus:ring-2 focus:ring-amber-400"
                   >
                     {showPassword ? (
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        className="h-5 w-5"
+                      >
                         <path d="M3 3 21 21" />
                         <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8" />
                         <path d="M9.9 5.2A11.4 11.4 0 0 1 12 5c5.5 0 9 5.8 9 7s-1.4 3.3-3.7 4.9M6.2 6.2C3.9 7.7 3 10.8 3 12c0 1.2 3.5 7 9 7 1.2 0 2.3-.3 3.3-.7" />
                       </svg>
                     ) : (
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="h-5 w-5">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        className="h-5 w-5"
+                      >
                         <path d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z" />
                         <circle cx="12" cy="12" r="3" />
                       </svg>
@@ -240,7 +263,13 @@ export default function AdminLoginPage() {
                   role="alert"
                   className="flex gap-3 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200"
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="mt-0.5 h-5 w-5 shrink-0">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="mt-0.5 h-5 w-5 shrink-0"
+                  >
                     <circle cx="12" cy="12" r="9" />
                     <path d="M12 8v5m0 3h.01" />
                   </svg>
@@ -248,6 +277,14 @@ export default function AdminLoginPage() {
                 </div>
               )}
 
+              <input
+                className="w-full border rounded-lg p-3"
+                placeholder="Authenticator code (if enrolled)"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
               <button
                 type="submit"
                 disabled={loading}
@@ -255,16 +292,38 @@ export default function AdminLoginPage() {
               >
                 {loading ? (
                   <>
-                    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 animate-spin">
-                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
-                      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      className="h-5 w-5 animate-spin"
+                    >
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="9"
+                        stroke="currentColor"
+                        strokeOpacity=".25"
+                        strokeWidth="3"
+                      />
+                      <path
+                        d="M21 12a9 9 0 0 0-9-9"
+                        stroke="currentColor"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                      />
                     </svg>
                     Signing in...
                   </>
                 ) : (
                   <>
                     Sign in to dashboard
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 transition-transform group-hover:translate-x-1">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                    >
                       <path d="M5 12h14m-6-6 6 6-6 6" />
                     </svg>
                   </>
@@ -281,7 +340,13 @@ export default function AdminLoginPage() {
             </div>
 
             <div className="flex items-start justify-center gap-2 text-center text-xs leading-5 text-slate-500">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300/70">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-300/70"
+              >
                 <path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z" />
               </svg>
               <p>Restricted to authorized school administrators.</p>

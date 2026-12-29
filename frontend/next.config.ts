@@ -2,6 +2,24 @@ import type { NextConfig } from "next";
 import { resolve } from "node:path";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'",
+          },
+        ],
+      },
+    ];
+  },
   allowedDevOrigins: ["10.152.75.101", "10.252.220.101"],
   outputFileTracingIncludes: {
     "/api/**/*": [

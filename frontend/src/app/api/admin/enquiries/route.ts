@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { query } from "@/lib/database";
 
 export const runtime = "nodejs";
@@ -50,9 +50,8 @@ function serializeEnquiry(enquiry: EnquiryRow) {
 
 export async function GET() {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("enquiries");
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<EnquiryRow>(
       `select ${ENQUIRY_FIELDS}
@@ -72,9 +71,8 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("enquiries");
+    if (!auth.ok) return auth.response;
 
     let body: unknown;
     try {
@@ -122,9 +120,8 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await getCurrentAdmin())) {
-      return errorResponse("Unauthorized. Please log in as an admin.", 401);
-    }
+    const auth = await requireAdminAuthorization("enquiries");
+    if (!auth.ok) return auth.response;
 
     let body: unknown;
     try {

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Campus Photo Gallery",
   description:
-    "Browse campus photographs by facilities category at De-Paul Senior Secondary School, Asika.",
+    "Browse campus photographs by facilities category at De-Paul Senior Secondary School.",
 };
 
 export default async function CampusPhotosPage() {
@@ -45,7 +45,7 @@ export default async function CampusPhotosPage() {
             <a
               key={category.slug}
               href={`#${category.slug}`}
-              className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-amber-400 hover:text-navy-800"
+              className="shrink-0 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-gold-400 hover:text-navy-800"
             >
               {category.title}
               <span className="ml-2 text-xs text-slate-400">
@@ -129,7 +129,7 @@ export default async function CampusPhotosPage() {
         <div className="mt-12 border-t border-slate-200 pt-6">
           <Link
             href="/facilities"
-            className="text-sm font-semibold text-blue-700 hover:text-blue-900"
+            className="text-sm font-semibold text-navy-700 hover:text-navy-900"
           >
             ← Back to Facilities
           </Link>

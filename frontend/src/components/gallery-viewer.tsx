@@ -2,12 +2,14 @@
 "use client";
 
 import Image from "next/image";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from "react";
+import { TiltCard3D } from "@/components/motion-3d";
 
 export type GalleryItem = {
   id: number | string;
@@ -40,6 +42,7 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
   );
 
   const latestYear = sortedGroups[0]?.category ?? "";
+  const reduceMotion = useReducedMotion();
 
   const [activeYear, setActiveYear] = useState<string | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<number | null>(null);
@@ -120,11 +123,11 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
       <section aria-label="Browse gallery by year">
         <div className="mb-4 flex items-end justify-between gap-3 sm:mb-6 sm:gap-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-800 sm:text-xs sm:tracking-[0.24em]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-navy-700 sm:text-xs sm:tracking-[0.24em]">
               Explore our memories
             </p>
 
-            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-slate-900 sm:mt-2 sm:text-3xl">
+            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-navy-900 sm:mt-2 sm:text-3xl">
               Browse by year
             </h2>
 
@@ -158,10 +161,10 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
                   }}
                   aria-pressed={isActive}
                   style={{ animationDelay: `${index * 50}ms` }}
-                  className={`gallery-enter group relative w-max shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 sm:w-full sm:overflow-hidden sm:rounded-2xl sm:p-0 sm:text-left ${
+                  className={`gallery-enter group relative w-max shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-navy-200 sm:w-full sm:overflow-hidden sm:rounded-2xl sm:p-0 sm:text-left ${
                     isActive
-                      ? "border-blue-800 bg-blue-800 text-white shadow-md sm:border-blue-800"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 sm:hover:-translate-y-1 sm:hover:shadow-lg"
+                      ? "border-navy-800 bg-navy-800 text-white shadow-md sm:border-navy-800"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-navy-300 sm:hover:-translate-y-1 sm:hover:shadow-lg"
                   }`}
                 >
                   {/* Compact mobile version */}
@@ -169,7 +172,7 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
                     {year || group.category}
 
                     {isLatest && (
-                      <span className={isActive ? "text-blue-100" : "text-blue-700"}>
+                      <span className={isActive ? "text-gold-300" : "text-gold-600"}>
                         ★
                       </span>
                     )}
@@ -192,10 +195,10 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
                       </span>
                     )}
 
-                    <span className="absolute inset-0 bg-gradient-to-t from-[#071b35]/90 via-[#071b35]/10 to-transparent" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-navy-900/90 via-navy-900/15 to-transparent" />
 
                     {isLatest && (
-                      <span className="absolute left-3 top-3 rounded-full bg-white px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-blue-900 shadow-sm">
+                      <span className="absolute left-3 top-3 rounded-full bg-gold-400 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-navy-900 shadow-sm">
                         Latest
                       </span>
                     )}
@@ -207,7 +210,7 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
 
                   <span
                     className={`hidden items-center justify-between gap-2 px-3 py-3 sm:flex ${
-                      isActive ? "bg-blue-50" : "bg-white"
+                      isActive ? "bg-navy-50" : "bg-white"
                     }`}
                   >
                     <span className="truncate text-xs font-semibold text-slate-600">
@@ -216,8 +219,8 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
                     </span>
 
                     <span
-                      className={`text-xs ${
-                        isActive ? "text-blue-800" : "text-slate-400"
+                      className={`text-xs font-bold ${
+                        isActive ? "text-navy-800" : "text-slate-400"
                       }`}
                     >
                       {isActive ? "Selected ✓" : "View →"}
@@ -235,14 +238,14 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
         <div className="mb-4 flex items-end justify-between gap-3 border-b border-slate-200 pb-3 sm:mb-7 sm:gap-4 sm:pb-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="h-6 w-1 shrink-0 rounded-full bg-blue-800 sm:h-8" />
+              <span className="h-6 w-1 shrink-0 rounded-full bg-gold-400 sm:h-8" />
 
-              <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <h2 className="text-xl font-bold tracking-tight text-navy-900 sm:text-3xl">
                 {activeGroup.category}
               </h2>
 
               {activeGroup.category === latestYear && (
-                <span className="rounded-full bg-blue-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-blue-800 sm:px-3 sm:text-[10px]">
+                <span className="rounded-full bg-navy-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-navy-800 sm:px-3 sm:text-[10px]">
                   Latest
                 </span>
               )}
@@ -271,76 +274,92 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
           </div>
         ) : (
           /* Two columns on mobile, three on desktop */
-          <div className="grid grid-cols-2 items-start gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5">
-            {activePhotos.map((item, index) => (
-              <article
-                key={item.id}
-                className="gallery-enter group min-w-0"
-                style={{
-                  animationDelay: `${Math.min(index * 45, 450)}ms`,
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhoto(index)}
-                  aria-label={`Open photograph: ${
-                    item.title || `School photograph ${index + 1}`
-                  }`}
-                  className="relative block w-full overflow-hidden rounded-xl bg-slate-200 text-left shadow-sm transition duration-300 hover:shadow-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 sm:rounded-2xl"
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeGroup.category}
+              initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.3, ease: "easeOut" }}
+              className="grid grid-cols-2 items-start gap-2.5 sm:gap-4 lg:grid-cols-3 lg:gap-5"
+            >
+              {activePhotos.map((item, index) => (
+                <article
+                  key={item.id}
+                  className="gallery-enter group min-w-0"
+                  style={{
+                    animationDelay: `${Math.min(index * 45, 450)}ms`,
+                  }}
                 >
-                  <Image
-                    src={item.imageUrl}
-                    alt={item.title || `School photograph ${index + 1}`}
-                    width={800}
-                    height={600}
-                    unoptimized
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
-                    className="h-auto w-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                  />
+                  <TiltCard3D maxTilt={5} className="group/tilt">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhoto(index)}
+                      aria-label={`Open photograph: ${
+                        item.title || `School photograph ${index + 1}`
+                      }`}
+                      className="relative block w-full overflow-hidden rounded-xl bg-slate-200 text-left shadow-sm transition duration-300 hover:shadow-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 sm:rounded-2xl"
+                    >
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.title || `School photograph ${index + 1}`}
+                        width={800}
+                        height={600}
+                        unoptimized
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
+                        className="h-auto w-full transition-transform duration-500 ease-out group-hover:scale-[1.06]"
+                      />
 
-                  <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent opacity-60 sm:h-24" />
+                      <span className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/50 to-transparent opacity-60 sm:h-24" />
 
-                  <span className="absolute left-2 top-2 rounded-full border border-white/30 bg-black/30 px-2 py-1 text-[9px] font-bold text-white backdrop-blur-sm sm:left-3 sm:top-3 sm:text-[10px]">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
+                      <span className="absolute left-2 top-2 rounded-full border border-white/30 bg-black/30 px-2 py-1 text-[9px] font-bold text-white backdrop-blur-sm sm:left-3 sm:top-3 sm:text-[10px]">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
 
-                  <span className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/25 text-sm text-white backdrop-blur-md transition sm:bottom-3 sm:right-3 sm:h-9 sm:w-9 sm:text-base">
-                    ↗
-                  </span>
-                </button>
+                      <span className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/40 bg-black/25 text-sm text-white backdrop-blur-md transition duration-300 group-hover:scale-110 group-hover:bg-gold-400 group-hover:text-navy-900 sm:bottom-3 sm:right-3 sm:h-9 sm:w-9 sm:text-base">
+                        ↗
+                      </span>
+                    </button>
+                  </TiltCard3D>
 
-                {(item.title || item.caption) && (
-                  <div className="px-0.5 pb-2 pt-2 sm:px-1 sm:pt-3">
-                    {item.title && (
-                      <h3 className="line-clamp-2 text-xs font-bold leading-5 text-slate-800 sm:text-sm">
-                        {item.title}
-                      </h3>
-                    )}
+                  {(item.title || item.caption) && (
+                    <div className="px-0.5 pb-2 pt-2 sm:px-1 sm:pt-3">
+                      {item.title && (
+                        <h3 className="line-clamp-2 text-xs font-bold leading-5 text-slate-800 sm:text-sm">
+                          {item.title}
+                        </h3>
+                      )}
 
-                    {item.caption && (
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500 sm:text-sm sm:leading-6">
-                        {item.caption}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
+                      {item.caption && (
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-slate-500 sm:text-sm sm:leading-6">
+                          {item.caption}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </motion.div>
+          </AnimatePresence>
         )}
       </section>
 
       {/* FULL-SCREEN PHOTO VIEWER */}
-      {currentPhoto && selectedPhoto !== null && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020813]/95 p-3 backdrop-blur-md sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Photograph viewer"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeViewer();
-          }}
-        >
+      <AnimatePresence>
+        {currentPhoto && selectedPhoto !== null && (
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#020813]/95 p-3 backdrop-blur-md sm:p-8"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Photograph viewer"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) closeViewer();
+            }}
+          >
           <button
             type="button"
             onClick={closeViewer}
@@ -407,8 +426,9 @@ export function GalleryViewer({ groups }: { groups: GalleryGroup[] }) {
               )}
             </div>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <style jsx>{`
         .gallery-enter {

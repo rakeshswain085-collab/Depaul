@@ -1,7 +1,14 @@
-
+import { NextResponse } from "next/server";
+import {
+  hasAdminPermission,
+  ADMIN_PERMISSION_KEYS,
+  type AdminPermissionKey,
+} from "@/lib/admin-permissions";
+import { preErpLogin } from "@/lib/pre-erp";
+import { createHmac } from "node:crypto";
 import "server-only";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { query } from "@/lib/database";
 
@@ -18,8 +25,31 @@ function getSecret() {
   return new TextEncoder().encode(secret);
 }
 
-export async function createAdminSession(adminId: string) {
-  const token = await new SignJWT({ sub: adminId })
+function binding(hash: string) {
+  return createHmac("sha256", getSecret())
+    .update("local-session:" + hash)
+    .digest("hex");
+}
+export async function createAdminSession(
+  adminId: string,
+  mfa: boolean,
+  step: number,
+  hash: string,
+  legacy = false,
+) {
+  const sid = crypto.randomUUID();
+  if (!legacy) {
+    const result = await query(
+      "with accepted as (update admins set otp_step=greatest(otp_step,$4) where id=$1 and password_hash=$5 and is_active and not suspended and ($4=-1 or otp_step<$4) returning id), issued as (insert into erp_sessions(id,actor,expires,mfa) select $2,id,now()+interval '8 hours',$3 from accepted returning actor) insert into erp_log(actor,event) select actor,'login' from issued",
+      [adminId, sid, mfa, step, hash],
+    );
+    if (!result.rowCount) throw Error("Session denied");
+  }
+  const token = await new SignJWT({
+    sub: adminId,
+    sid,
+    ...(legacy ? { localBinding: binding(hash) } : {}),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_DURATION}s`)
@@ -36,8 +66,14 @@ export async function createAdminSession(adminId: string) {
   });
 }
 
-export async function getCurrentAdmin() {
+export async function getCurrentAdmin(workspace = false) {
   const cookieStore = await cookies();
+  const h = await headers();
+  if (
+    h.get("sec-fetch-site") === "cross-site" ||
+    (h.get("origin") && new URL(h.get("origin")!).host !== h.get("host"))
+  )
+    return null;
   const token = cookieStore.get(COOKIE_NAME)?.value;
 
   if (!token) return null;
@@ -45,17 +81,74 @@ export async function getCurrentAdmin() {
   try {
     const { payload } = await jwtVerify(token, getSecret());
 
-    if (!payload.sub) return null;
+    if (!payload.sub || typeof payload.sid !== "string") return null;
 
+    if (payload.localBinding) {
+      if (workspace || !(await preErpLogin())) return null;
+      const {
+        rows: [row],
+      } = await query<{
+        id: string;
+        name: string;
+        email: string;
+        role: "admin" | "superadmin";
+        password_hash: string;
+      }>(
+        "select id,name,email,role,password_hash from public.admins where id=$1 and is_active",
+        [payload.sub],
+      );
+      if (!row || payload.localBinding !== binding(row.password_hash))
+        return null;
+      return {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        role: row.role,
+        sid: payload.sid,
+        legacy: true,
+        loginId: row.email,
+        designation: "",
+        mustChangePassword: false,
+        permissions: sitePermissions(row.role),
+        erp_role: null,
+        grants: [],
+        flags: [],
+        mfa: false,
+      };
+    }
     const result = await query<{
-      id: string; name: string; email: string; role: "admin" | "superadmin";
-    }>("select id, name, email, role from admins where id = $1 and is_active = true", [payload.sub]);
+      id: string;
+      name: string;
+      email: string;
+      erp_role: string | null;
+      grants: string[];
+      flags: string[];
+      mfa: boolean;
+      role: "admin" | "superadmin";
+    }>(
+      "select a.id,name,email,role,erp_role,grants,mfa,flags from admins a join erp_sessions s on s.actor=a.id cross join erp_control where a.id=$1 and s.id=$2 and revoked is null and expires>now() and is_active and not suspended and not exists(select from erp_staff where account=a.id and not active)",
+      [payload.sub, payload.sid],
+    );
     const admin = result.rows[0];
 
-    if (!admin) return null;
+    if (
+      !admin ||
+      (!workspace &&
+        (admin.erp_role ||
+          admin.flags.some((f) =>
+            ["sensitive", "writes", "readonly", "uploads"].includes(f),
+          )))
+    )
+      return null;
 
     return {
-      id: admin.id,
+      ...admin,
+      legacy: false,
+      loginId: admin.email,
+      designation: "",
+      mustChangePassword: false,
+      permissions: sitePermissions(admin.role),
+      sid: payload.sid,
       name: admin.name,
       email: admin.email,
       role: admin.role,
@@ -68,6 +161,12 @@ export async function getCurrentAdmin() {
 export async function destroyAdminSession() {
   const cookieStore = await cookies();
 
+  const a = await getCurrentAdmin(true);
+  if (a)
+    await query(
+      "with r as (update erp_sessions set revoked=now() where id=$1 returning actor) insert into erp_log(actor,event) select actor,'logout' from r",
+      [a.sid],
+    );
   cookieStore.set(COOKIE_NAME, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -75,4 +174,26 @@ export async function destroyAdminSession() {
     path: "/",
     maxAge: 0,
   });
+}
+
+function sitePermissions(role: string) {
+  return ADMIN_PERMISSION_KEYS.filter(
+    (key) =>
+      role === "superadmin" ||
+      !["students", "settings", "social-links", "web-design"].includes(key),
+  );
+}
+export async function requireAdminAuthorization(
+  permission?: AdminPermissionKey | "superadmin",
+) {
+  const admin = await getCurrentAdmin();
+  if (!admin || (permission && !hasAdminPermission(admin, permission)))
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { success: false, error: "Access denied" },
+        { status: admin ? 403 : 401 },
+      ),
+    };
+  return { ok: true as const, admin };
 }

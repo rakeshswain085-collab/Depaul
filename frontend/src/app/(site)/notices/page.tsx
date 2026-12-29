@@ -93,28 +93,28 @@ export default function NoticesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f5f8fc]">
+    <main className="min-h-screen bg-[#f9fbfa]">
       {/* =========================================
-          HERO SECTION — GALLERY PAGE STYLE
+          HERO SECTION — DESIGN 2.0
       ========================================== */}
-      <section className="relative isolate overflow-hidden bg-[#10264b]">
+      <section className="relative isolate overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-navy-900">
         {/* Background decoration */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-blue-400/10 blur-3xl"
+          className="pointer-events-none absolute -right-24 -top-28 h-80 w-80 rounded-full bg-gold-400/10 blur-3xl"
         />
 
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-amber-400/5 blur-3xl"
+          className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-navy-400/15 blur-3xl"
         />
 
-        <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-[72px]">
+        <div className="relative mx-auto w-full max-w-7xl px-4 py-8 sm:px-8 sm:py-14 lg:px-10 lg:py-[72px] xl:max-w-[1440px] 2xl:max-w-[1600px] 2xl:px-12">
           <div className="max-w-3xl animate-fade-up">
             {/* Breadcrumb */}
             <nav
               aria-label="Breadcrumb"
-              className="mb-5 text-xs font-extrabold uppercase tracking-[0.22em] text-amber-400 sm:text-sm"
+              className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.2em] text-gold-300 sm:mb-5 sm:text-sm"
             >
               <Link
                 href="/"
@@ -123,24 +123,24 @@ export default function NoticesPage() {
                 Home
               </Link>
 
-              <span className="mx-2 text-amber-400/60">/</span>
+              <span className="mx-2 text-gold-300/60">/</span>
 
               <span aria-current="page">Notice</span>
             </nav>
 
             {/* Main heading */}
-            <h1 className="text-3xl font-extrabold uppercase leading-tight tracking-tight text-white sm:text-4xl md:text-5xl">
+            <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-tight text-white sm:text-4xl md:text-5xl">
               Notices &amp; Announcements
             </h1>
 
-            {/* Yellow underline */}
+            {/* Gold underline */}
             <div
               aria-hidden="true"
-              className="mt-5 h-1 w-20 rounded-full bg-amber-400 transition-all duration-500 hover:w-28"
+              className="mt-3 h-1 w-16 rounded-full bg-gold-400 transition-all duration-500 hover:w-28 sm:mt-5 sm:w-20"
             />
 
             {/* Description */}
-            <p className="mt-5 max-w-2xl text-sm leading-7 text-blue-100/90 sm:text-base sm:leading-8">
+            <p className="mt-3 max-w-2xl text-xs leading-relaxed text-navy-100/90 sm:mt-5 sm:text-base sm:leading-8">
               Stay informed about examinations, school activities,
               important announcements and updates.
             </p>
@@ -151,20 +151,20 @@ export default function NoticesPage() {
       {/* =========================================
           NOTICES CONTENT
       ========================================== */}
-      <section className="bg-[#f5f8fc]">
-        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
+      <section className="bg-[#f9fbfa]">
+        <div className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-8 sm:py-14 lg:px-10 lg:py-16 xl:max-w-[1440px] 2xl:max-w-[1600px] 2xl:px-12">
           {/* Section heading */}
-          <div className="mb-7 flex flex-col gap-4 sm:mb-9 sm:flex-row sm:items-end sm:justify-between">
+          <div className="mb-5 flex flex-col gap-3 sm:mb-9 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-blue-800 sm:text-sm">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.2em] text-navy-600 sm:text-sm">
                 Stay Updated
               </p>
 
-              <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#10264b] sm:text-3xl">
+              <h2 className="mt-1.5 text-xl font-extrabold tracking-tight text-navy-800 sm:mt-2 sm:text-3xl">
                 Latest School Notices
               </h2>
 
-              <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600 sm:text-base">
+              <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-600 sm:mt-2 sm:text-base sm:leading-7">
                 Important announcements, updates and information
                 for students and parents.
               </p>
@@ -172,7 +172,7 @@ export default function NoticesPage() {
 
             {!loading && !error && (
               <div className="inline-flex w-fit shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm">
-                <span className="h-2 w-2 rounded-full bg-amber-400" />
+                <span className="h-2 w-2 rounded-full bg-gold-400" />
 
                 {notices.length}{" "}
                 {notices.length === 1 ? "notice" : "notices"}
@@ -187,7 +187,7 @@ export default function NoticesPage() {
               aria-live="polite"
               className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center shadow-sm sm:py-16"
             >
-              <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-amber-400" />
+              <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-gold-400" />
 
               <p className="mt-4 text-sm font-medium text-slate-600">
                 Loading school notices...
@@ -199,7 +199,7 @@ export default function NoticesPage() {
               role="alert"
               className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm sm:p-8"
             >
-              <h3 className="text-lg font-bold text-[#10264b]">
+              <h3 className="text-lg font-bold text-navy-800">
                 Unable to load notices
               </h3>
 
@@ -213,7 +213,7 @@ export default function NoticesPage() {
                   setLoading(true);
                   void loadNotices();
                 }}
-                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#10264b] px-5 py-3 text-sm font-bold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-[#193b6b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2"
+                className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-navy-800 px-5 py-3 text-sm font-bold text-white transition duration-300 hover:-translate-y-0.5 hover:bg-navy-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2"
               >
                 Try Again
               </button>
@@ -221,7 +221,7 @@ export default function NoticesPage() {
           ) : notices.length === 0 ? (
             /* Empty state */
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center sm:py-16">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-2xl text-amber-700">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gold-50 text-2xl text-gold-600">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 24 24"
@@ -243,7 +243,7 @@ export default function NoticesPage() {
                 </svg>
               </div>
 
-              <h3 className="mt-5 text-xl font-extrabold text-[#10264b]">
+              <h3 className="mt-5 text-xl font-extrabold text-navy-800">
                 No notices available
               </h3>
 
@@ -258,7 +258,7 @@ export default function NoticesPage() {
               {notices.map((notice, index) => (
                 <article
                   key={notice._id}
-                  className="group relative animate-fade-up overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-amber-300 hover:shadow-lg sm:p-6"
+                  className="group relative animate-fade-up overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-gold-300 hover:shadow-lg sm:p-6"
                   style={{
                     animationDelay: `${Math.min(index * 70, 350)}ms`,
                   }}
@@ -266,14 +266,14 @@ export default function NoticesPage() {
                   {/* Left accent */}
                   <div
                     aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-1 bg-amber-400 transition-all duration-300 group-hover:w-1.5"
+                    className="absolute inset-y-0 left-0 w-1 bg-gold-400 transition-all duration-300 group-hover:w-1.5"
                   />
 
                   <div className="flex min-w-0 flex-col gap-4 pl-2 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       {/* Category and date */}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="rounded-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+                        <span className="rounded-full bg-gold-50 px-3 py-1.5 text-xs font-semibold text-gold-700">
                           School Notice
                         </span>
 
@@ -286,7 +286,7 @@ export default function NoticesPage() {
                       </div>
 
                       {/* Notice title */}
-                      <h3 className="mt-4 break-words text-lg font-bold tracking-tight text-[#10264b] transition-colors duration-300 group-hover:text-blue-800 sm:text-xl">
+                      <h3 className="mt-4 break-words text-lg font-bold tracking-tight text-navy-800 transition-colors duration-300 group-hover:text-navy-600 sm:text-xl">
                         {notice.title}
                       </h3>
 
@@ -303,7 +303,7 @@ export default function NoticesPage() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`View PDF for ${notice.title}`}
-                        className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#10264b] transition-all duration-300 hover:border-amber-400 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 sm:w-auto"
+                        className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-navy-800 transition-all duration-300 hover:border-gold-400 hover:bg-gold-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 sm:w-auto"
                       >
                         <svg
                           aria-hidden="true"

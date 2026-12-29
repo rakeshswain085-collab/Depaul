@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { makeExaminationKey } from "@/lib/exam-results/import-parser";
 import {
   numericWorkbookValue,
@@ -26,13 +26,9 @@ function resultStatus(value: string): "Pass" | "Fail" | "Needs Improvement" {
 }
 
 export async function POST(request: NextRequest) {
-  const admin = await getCurrentAdmin();
-  if (!admin) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized. Sign in as an administrator." },
-      { status: 401 },
-    );
-  }
+  const auth = await requireAdminAuthorization("exam-results");
+  if (!auth.ok) return auth.response;
+  const admin = auth.admin;
 
   const contentLength = request.headers.get("content-length");
   if (contentLength) {

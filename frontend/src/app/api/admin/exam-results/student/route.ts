@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import { query } from "@/lib/database";
 
 export const dynamic = "force-dynamic";
@@ -10,13 +10,8 @@ function getText(value: string | null): string {
 }
 
 export async function GET(request: NextRequest) {
-  const admin = await getCurrentAdmin();
-  if (!admin) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized. Sign in as an administrator." },
-      { status: 401 },
-    );
-  }
+  const auth = await requireAdminAuthorization("exam-results");
+  if (!auth.ok) return auth.response;
 
   const params = request.nextUrl.searchParams;
   const academicYear = getText(params.get("academicYear"));

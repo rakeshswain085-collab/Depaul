@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
 import { query } from "@/lib/database";
-import { getCurrentAdmin } from "@/lib/auth";
+import { requireAdminAuthorization } from "@/lib/auth";
 import {
   deleteStorageFile,
   publicStorageUrl,
@@ -13,14 +13,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const BUCKET = "gallery-images";
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const MAX_FILES = 20;
-const ALLOWED_TYPES: Record<string, string> = {
-  "image/jpeg": "jpeg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-};
 
 type GalleryRow = {
   id: string;
@@ -78,13 +72,14 @@ function validateMetadata(form: FormData) {
   return { year, category, title, caption };
 }
 
-async function isAdmin() {
-  return Boolean(await getCurrentAdmin());
+async function checkGalleryAuth() {
+  return requireAdminAuthorization("gallery");
 }
 
 export async function GET() {
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkGalleryAuth();
+    if (!auth.ok) return auth.response;
 
     const { rows } = await query<GalleryRow>(
       `select id, year, category, title, caption, image_url as "imageUrl",
@@ -106,7 +101,8 @@ export async function POST(request: NextRequest) {
   const uploadedPaths: string[] = [];
 
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkGalleryAuth();
+    if (!auth.ok) return auth.response;
 
     const form = await request.formData();
     const { year, category, title, caption } = validateMetadata(form);
@@ -119,14 +115,14 @@ export async function POST(request: NextRequest) {
     }
 
     for (const file of files) {
-      if (!ALLOWED_TYPES[file.type]) {
+      if (file.type && !file.type.startsWith("image/")) {
         return errorResponse(
-          `${file.name}: use JPG, PNG, WEBP, or GIF.`,
+          `${file.name}: please select an image file.`,
           400,
         );
       }
       if (file.size > MAX_FILE_SIZE) {
-        return errorResponse(`${file.name} must be smaller than 10 MB.`, 400);
+        return errorResponse(`${file.name} must be smaller than 100 MB.`, 400);
       }
     }
 
@@ -146,15 +142,12 @@ export async function POST(request: NextRequest) {
       const input = Buffer.from(await file.arrayBuffer());
       const image = sharp(input, {
         animated: file.type === "image/gif",
-        limitInputPixels: 40_000_000,
+        limitInputPixels: 200_000_000,
       });
       const metadata = await image.metadata();
 
-      if (
-        !metadata.format ||
-        metadata.format !== ALLOWED_TYPES[file.type]
-      ) {
-        throw new Error(`${file.name} is not a valid ${file.type} image.`);
+      if (!metadata.format) {
+        throw new Error(`${file.name} is not a valid image.`);
       }
 
       const output = await image
@@ -266,7 +259,8 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    if (!(await isAdmin())) return errorResponse("Unauthorized.", 401);
+    const auth = await checkGalleryAuth();
+    if (!auth.ok) return auth.response;
 
     const id = request.nextUrl.searchParams.get("id")?.trim() ?? "";
     if (!id || id.length > 100) {

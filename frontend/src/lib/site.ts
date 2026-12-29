@@ -12,16 +12,20 @@ export const SCHOOL = {
   email: "depaulschoolaska@gmail.com",
   youtube:
     "https://youtube.com/@depaulseniorsecondaryschoolask?si=e3Lfsua5ZbeY9u8N",
+  facebook: "https://www.facebook.com/depaulschoolaska",
+  instagram:
+    "https://www.instagram.com/depaulschoolaska?dmpr=Z3c4Y3VnbDg5ZzB3",
+  whatsapp: "https://whatsapp.com/channel/0029VbEIthI5Ui2Yo5Zp0i0P",
   magazine: "https://heyzine.com/flip-book/de-paul-school-aska.html",
   mapQuery:
     "De-Paul Senior Secondary School, Rankanath Vihar, College Square, Nuagam, Asika, Ganjam, Odisha 761111",
 } as const;
 
 export const APP_DOWNLOAD = {
-  appName: "De-Paul School, Asika",
+  appName: "De-Paul Senior Secondary School",
   version: "1.0.0",
   androidApkPath: "/downloads/depaul-school.apk",
-  androidApkFileName: "DePaul-School-Asika.apk",
+  androidApkFileName: "depaul-school.apk",
   playStoreUrl: process.env.NEXT_PUBLIC_PLAY_STORE_URL?.trim() || "",
   appStoreUrl: process.env.NEXT_PUBLIC_APP_STORE_URL?.trim() || "",
   iosDirectUrl: process.env.NEXT_PUBLIC_IOS_DOWNLOAD_URL?.trim() || "",
@@ -109,11 +113,7 @@ export const FACILITIES = [
     title: "Creative Activities",
     description: "Art, cultural and co-curricular opportunities.",
   },
-  {
-    icon: "🚌",
-    title: "School Transport",
-    description: "School transport information can be published here.",
-  },
+
 ] as const;
 
 export const ACHIEVEMENTS = [
@@ -147,7 +147,7 @@ export const GALLERY_CATEGORIES = [
 ] as const;
 
 export const MANDATORY_DISCLOSURE = [
-  { label: "Name of the School", value: "De-Paul Senior Secondary School, Asika" },
+  { label: "Name of the School", value: "De-Paul Senior Secondary School" },
   { label: "Affiliation Number", value: "1530153" },
   { label: "School Code", value: "15344" },
   { label: "Board", value: "Central Board of Secondary Education (CBSE)" },

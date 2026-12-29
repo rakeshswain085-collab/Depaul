@@ -13,7 +13,7 @@ import { ACADEMICS, SCHOOL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Academics",
   description:
-    "Academic programmes at De-Paul Senior Secondary School, Asika – primary, middle, secondary and senior secondary education under CBSE.",
+    "Academic programmes at De-Paul Senior Secondary School – primary, middle, secondary and senior secondary education under CBSE.",
 };
 
 const STAGES = [
@@ -148,7 +148,7 @@ export default function AcademicsPage() {
               className="object-cover transition-transform duration-700 hover:scale-[1.03]"
             />
 
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950/35 via-transparent to-transparent" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-900/35 via-transparent to-transparent" />
           </div>
 
           {/* Teaching Information */}
