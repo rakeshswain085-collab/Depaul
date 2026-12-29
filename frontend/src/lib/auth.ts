@@ -199,3 +199,7 @@ export async function requireAdminAuthorization(
     };
   return { ok: true as const, admin };
 }
+
+export function invalidateAdminAuthCache(_adminId?: string): void {
+  void _adminId;
+}
