@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { AdminDashboardShell } from "@/components/admin-dashboard-shell";
 import { destroyAdminSession, getCurrentAdmin } from "@/lib/auth";
 import { modules, can, defaults } from "@/lib/operations";
 import { query } from "@/lib/database";
@@ -210,39 +211,40 @@ export default async function Operations({
       </form>
     );
   }
+  async function signOutAction() {
+    "use server";
+    await destroyAdminSession();
+    redirect("/admin/login");
+  }
+  const extraLinks = !a.legacy
+    ? Object.entries(modules)
+        .filter(([x]) => can(a, x))
+        .map(([x, title]) => ({
+          title:
+            x === "settings"
+              ? "Publishing History"
+              : x === "enquiries"
+                ? "Enquiry Follow-ups"
+                : title,
+          href: "/operations?m=" + x,
+        }))
+    : [];
   const qs = "?m=" + k + "&q=" + encodeURIComponent(q);
   return (
-    <main className="mx-auto grid max-w-screen-2xl gap-6 p-5 lg:grid-cols-[245px_1fr] [&_input]:rounded [&_input]:border [&_input]:p-2 [&_select]:rounded [&_select]:border [&_select]:p-2 [&_button]:rounded-lg [&_button]:bg-teal-700 [&_button]:px-4 [&_button]:py-2 [&_button]:text-white">
-      <aside className="rounded-2xl bg-slate-950 p-5 text-white">
-        <h1 className="mb-5 text-xl font-bold">De-Paul Admin</h1>
-        {!a.erp_role && !a.flags.length && (
-          <Link href="/admin/dashboard">← Website dashboard</Link>
-        )}
-        {Object.entries(modules)
-          .filter(([x]) => can(a, x))
-          .map(([x, name]) => (
-            <Link
-              className={
-                "block rounded-lg p-2 " +
-                (x === k ? "bg-teal-700" : "hover:bg-slate-800")
-              }
-              key={x}
-              href={"/operations?m=" + x}
-            >
-              {name}
-            </Link>
-          ))}
-        <form
-          action={async () => {
-            "use server";
-            await destroyAdminSession();
-            redirect("/admin/login");
-          }}
-        >
-          <button>Sign out</button>
-        </form>
-      </aside>
-      <section className="min-w-0 space-y-4">
+    <AdminDashboardShell
+      admin={{
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        loginId: a.loginId,
+        designation: a.designation,
+        role: a.role,
+        permissions: a.permissions,
+      }}
+      extraLinks={extraLinks}
+      signOutAction={signOutAction}
+    >
+      <section className="mx-auto max-w-6xl min-w-0 space-y-4 [&_input]:rounded [&_input]:border [&_input]:p-2 [&_select]:rounded [&_select]:border [&_select]:p-2 [&_button]:rounded-lg [&_button]:bg-teal-700 [&_button]:px-4 [&_button]:py-2 [&_button]:text-white">
         <h2 className="text-2xl font-bold">{modules[k]}</h2>
         {a.flags.length > 0 && (
           <p>Restrictions in effect — {a.flags.join(", ")}</p>
@@ -368,6 +370,6 @@ export default async function Operations({
         {page > 0 && <Link href={qs + "&p=" + (page - 1)}>← Previous </Link>}
         {rows.length > 20 && <Link href={qs + "&p=" + (page + 1)}>Next →</Link>}
       </section>
-    </main>
+    </AdminDashboardShell>
   );
 }
