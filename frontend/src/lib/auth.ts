@@ -66,7 +66,7 @@ export async function createAdminSession(
   });
 }
 
-export async function getCurrentAdmin(workspace = false) {
+export async function getCurrentAdmin(workspace = false, allowPasswordChange = false) {
   const cookieStore = await cookies();
   const h = await headers();
   if (
@@ -111,8 +111,8 @@ export async function getCurrentAdmin(workspace = false) {
         mustChangePassword: false,
         permissions: sitePermissions(row.role),
         erp_role: null,
-        grants: [],
-        flags: [],
+        grants: [] as string[],
+        flags: [] as string[],
         mfa: false,
       };
     }
@@ -124,15 +124,17 @@ export async function getCurrentAdmin(workspace = false) {
       grants: string[];
       flags: string[];
       mfa: boolean;
+      must_change_password: boolean;
       role: "admin" | "superadmin";
     }>(
-      "select a.id,name,email,role,erp_role,grants,mfa,flags from admins a join erp_sessions s on s.actor=a.id cross join erp_control where a.id=$1 and s.id=$2 and revoked is null and expires>now() and is_active and not suspended and not exists(select from erp_staff where account=a.id and not active)",
+      "select a.id,name,email,role,erp_role,grants,mfa,flags,coalesce((to_jsonb(a)->>'must_change_password')::boolean,false) must_change_password from admins a join erp_sessions s on s.actor=a.id cross join erp_control where a.id=$1 and s.id=$2 and revoked is null and expires>now() and is_active and not suspended and not exists(select from erp_staff where account=a.id and not active)",
       [payload.sub, payload.sid],
     );
     const admin = result.rows[0];
 
     if (
       !admin ||
+      (admin.must_change_password && !allowPasswordChange) ||
       (!workspace &&
         (admin.erp_role ||
           admin.flags.some((f) =>
@@ -146,7 +148,7 @@ export async function getCurrentAdmin(workspace = false) {
       legacy: false,
       loginId: admin.email,
       designation: "",
-      mustChangePassword: false,
+      mustChangePassword: admin.must_change_password,
       permissions: sitePermissions(admin.role),
       sid: payload.sid,
       name: admin.name,

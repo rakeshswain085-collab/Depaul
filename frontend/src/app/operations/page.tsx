@@ -31,7 +31,7 @@ const choices: Record<string, string[]> = {
 };
 const fields: Record<string, string> = {
   staff:
-    "id name phone department designation category joined account photo active",
+    "name email phone department designation category joined reporting_manager account photo active",
   admins: "name email role state password",
   settings:
     "school logo phone email address social map headline banner admissions seo maintenance",
@@ -79,7 +79,7 @@ export default async function Operations({
         ).rows[0]
       : null;
   const staff =
-    k === "enquiries" && !locked
+    (k === "enquiries" || k === "staff") && !locked
       ? (
           await query(
             "select id,name from erp_staff where active order by name",
@@ -124,7 +124,7 @@ export default async function Operations({
                 className="flex flex-col gap-1 text-xs font-semibold capitalize"
               >
                 {n.replace("_", " ")}
-                {n === "assigned" ? (
+                {["assigned", "reporting_manager"].includes(n) ? (
                   <select name={n} defaultValue={String(value ?? "")}>
                     <option value="">Unassigned</option>
                     {staff.map((s) => (
@@ -167,6 +167,25 @@ export default async function Operations({
               </label>
             );
           })}
+        {k === "staff" && action === "create" && a.role === "superadmin" && (
+          <fieldset className="flex flex-wrap gap-3 rounded border p-3">
+            <legend>Staff login</legend>
+            <label className="flex items-center gap-2">
+              <input name="create_login" type="checkbox" />
+              Create a login account with this profile
+            </label>
+            <label className="grid gap-1">
+              Assigned role
+              <select name="role">
+                {Object.keys(defaults).map((role) => <option key={role}>{role}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1">
+              Temporary password
+              <input name="password" type="password" minLength={14} maxLength={72} autoComplete="new-password" />
+            </label>
+          </fieldset>
+        )}
         {k === "admins" && (
           <fieldset className="flex flex-wrap gap-2">
             {"enquiries.view enquiries.edit enquiries.export staff.view staff.edit staff.create staff.assign staff.export settings.view settings.create settings.publish accounts.view accounts.export security.view security.edit audit.view monitor.view finance.view backup.view"

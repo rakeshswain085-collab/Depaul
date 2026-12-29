@@ -1,4 +1,5 @@
 "use server";
+import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { getCurrentAdmin } from "@/lib/auth";
 import { db } from "@/lib/database";
@@ -67,31 +68,50 @@ export async function save(f: FormData) {
             throw Error("Denied");
           target = (
             await run(
-              "insert into admins(name,email,erp_role,password_hash,is_active,suspended,grants) values($1,$2,$3,$4,$5,$6,$7) returning id",
+              "insert into admins(name,email,erp_role,password_hash,is_active,suspended,grants,must_change_password) values($1,$2,$3,$4,$5,$6,$7,true) returning id",
               values,
             )
           ).id;
         } else
           await run(
-            "update admins set name=$1,email=$2,erp_role=$3,password_hash=coalesce($4,password_hash),is_active=$5,suspended=$6,grants=$7 where id=$8 and role='admin' and erp_role is not null",
+            "update admins set name=$1,email=$2,erp_role=$3,password_hash=coalesce($4,password_hash),must_change_password=must_change_password or $4 is not null,is_active=$5,suspended=$6,grants=$7 where id=$8 and role='admin' and erp_role is not null",
             [...values, id],
           );
         break;
       }
       case "staff.create":
       case "staff.edit": {
-        if (!id || !v("name")) throw Error("Missing staff details");
+        if (!v("name") || (action === "edit" && !id)) throw Error("Missing staff details");
+        target = action === "create" ? randomUUID() : id;
+        const email = v("email").toLowerCase();
+        if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+          throw Error("Invalid staff email");
+        let linkedAccount = v("account") || null;
+        if (action === "create" && v("create_login") === "on") {
+          if (a.role !== "superadmin" || current.flags.includes("registration") || linkedAccount)
+            throw Error("Denied");
+          const role = v("role");
+          const password = String(f.get("password") ?? "");
+          if (!email || !Object.hasOwn(defaults, role) || password.length < 14 || Buffer.byteLength(password) > 72)
+            throw Error("Invalid login details");
+          linkedAccount = (await run(
+            "insert into admins(name,email,erp_role,password_hash,must_change_password) values($1,$2,$3,$4,true) returning id",
+            [v("name"), email, role, await bcrypt.hash(password, 12)],
+          )).id;
+        }
         const data = [
-          id,
+          target,
           v("name"),
           v("department"),
           v("designation"),
           v("category"),
           v("joined") || null,
           v("active") === "on",
-          v("account") || null,
+          linkedAccount,
           v("phone"),
           v("photo"),
+          email || null,
+          v("reporting_manager") || null,
         ];
         if (a.role !== "superadmin") {
           if (action === "edit")
@@ -107,8 +127,8 @@ export async function save(f: FormData) {
           );
         await run(
           action === "create"
-            ? "insert into erp_staff(id,name,department,designation,category,joined,active,account,phone,photo) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)"
-            : "update erp_staff set name=$2,department=$3,designation=$4,category=$5,joined=$6,active=$7,account=$8,phone=$9,photo=$10 where id=$1",
+            ? "insert into erp_staff(id,name,department,designation,category,joined,active,account,phone,photo,email,reporting_manager) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)"
+            : "update erp_staff set name=$2,department=$3,designation=$4,category=$5,joined=$6,active=$7,account=$8,phone=$9,photo=$10,email=$11,reporting_manager=$12 where id=$1",
           data,
         );
         break;

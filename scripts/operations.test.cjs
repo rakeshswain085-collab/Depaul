@@ -55,7 +55,7 @@ test("isolated migrations, recovery and enforcement", async () => {
     "create role anon;create role authenticated;create schema storage;create table storage.buckets(id text primary key,name text,public boolean)",
   );
   const dir = "backend/supabase/migrations/";
-  for (const n of ["001", "003", "007", "008", "009", "010","011","012"])
+  for (const n of ["001", "003", "007", "008", "009", "010","011","012","013"])
     await db.exec(
       readFileSync(
         dir + readdirSync(dir).find((x) => x.startsWith(n)),
@@ -74,6 +74,20 @@ test("isolated migrations, recovery and enforcement", async () => {
   );
   const scalar = async (sql) => Object.values((await db.query(sql)).rows[0])[0];
   assert(await scalar("select revoked is not null from erp_sessions"));
+  await db.exec(`
+    insert into admins(id,name,email,password_hash,erp_role,must_change_password)
+      values('acct','Accounts','acct@example.test','fixture','Accountant',true);
+    insert into erp_staff(id,name,account) values('staff','Accounts','acct');
+    insert into erp_sessions(id,actor,expires,mfa)
+      values('00000000-0000-4000-8000-000000000001','acct',now()+interval '1 hour',true);
+  `);
+  const access = "select erp_allowed('00000000-0000-4000-8000-000000000001','accounts.view')";
+  assert.equal(await scalar(access), false);
+  await db.exec("update admins set must_change_password=false where id='acct'");
+  assert.equal(await scalar(access), true);
+  await db.exec("update erp_staff set active=false where id='staff'");
+  assert.equal(await scalar(access), false);
+  await db.exec("delete from erp_sessions where actor='acct'");
   await db.exec(
     "insert into erp_log(event) values('login_limited'),('login_limited')",
   );

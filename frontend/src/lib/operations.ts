@@ -37,7 +37,13 @@ export const defaults: Record<string, string[]> = {
     "audit.view",
     "finance.view",
   ],
+  Librarian: [],
+  "Examination Officer": [],
+  "Office Staff": [],
+  "HR Manager": [],
+  "IT Administrator": [],
   "General Staff": [],
+  "Custom Staff Role": [],
 };
 export type Actor = {
   role: string;

@@ -67,10 +67,11 @@ export async function POST(request: Request) {
       id: string;
       password_hash: string;
       is_active: boolean;
+      must_change_password?: boolean;
     }>(
       legacy
         ? "select id,role,null::text as erp_role,array[]::text[] as flags,password_hash,is_active from public.admins where email=$1"
-        : "select a.id,role,erp_role,flags,password_hash,is_active from admins a cross join erp_control where email = $1 and not suspended and not exists(select from erp_staff where account=a.id and not active)",
+        : "select a.id,role,erp_role,flags,password_hash,is_active,coalesce((to_jsonb(a)->>'must_change_password')::boolean,false) must_change_password from admins a cross join erp_control where email = $1 and not suspended and not exists(select from erp_staff where account=a.id and not active)",
       [email],
     );
     const admin = result.rows[0];
@@ -113,9 +114,15 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       redirectTo:
-        admin.erp_role || admin.flags.length
-          ? "/operations"
-          : "/admin/dashboard",
+        admin.must_change_password
+          ? "/admin/staff-password"
+          : admin.erp_role === "Accountant"
+            ? "/operations?m=accounts"
+            : admin.erp_role === "Admission Officer"
+              ? "/operations?m=enquiries"
+              : admin.erp_role || admin.flags.length
+                ? "/operations"
+                : "/admin/dashboard",
     });
   } catch (error) {
     const code =
