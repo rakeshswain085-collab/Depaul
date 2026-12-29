@@ -1,3 +1,4 @@
+import { visibleAdminModules } from "@/lib/admin-permissions";
 import { can } from "@/lib/operations";
 
 import Link from "next/link";
@@ -66,6 +67,7 @@ const dashboardItems = [
 
 export default async function AdminDashboardPage() {
   const admin = await getCurrentAdmin();
+  const visible = new Set(admin ? visibleAdminModules(admin).map((item) => item.href) : []);
 
   return (
     <main className="mx-auto max-w-6xl">
@@ -85,8 +87,8 @@ export default async function AdminDashboardPage() {
       <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {dashboardItems
           .filter((item) =>
-            item.href === "/admin/dashboard/settings"
-              ? admin?.role === "superadmin"
+            item.href === "/admin/dashboard/settings" || item.href === "/admin/dashboard/images"
+              ? visible.has(item.href)
               : !item.href.startsWith("/operations") ||
                 (admin &&
                   (admin.legacy

@@ -171,6 +171,13 @@ export function hasAdminPermission(
   return false;
 }
 
+export function visibleAdminModules(admin: { role: AdminRole; permissions?: readonly string[] }) {
+  const hasSettings = hasAdminPermission(admin, "settings");
+  return ADMIN_MODULES.filter(
+    ({ key }) => !(key === "images" && hasSettings) && hasAdminPermission(admin, key),
+  );
+}
+
 export function getPermissionForDashboardPath(
   pathname: string,
 ): AdminPermissionKey | "superadmin" | null {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
-  ADMIN_MODULES,
+  visibleAdminModules,
   getPermissionForDashboardPath,
   hasAdminPermission,
   type AdminPermissionKey,
@@ -46,9 +46,7 @@ export function AdminDashboardShell({
   const isNavigating = pendingHref !== null && pendingHref !== pathname;
   const activePathname = isNavigating ? pendingHref : pathname;
 
-  const visibleModules = ADMIN_MODULES.filter((mod) =>
-    hasAdminPermission(admin, mod.key),
-  );
+  const visibleModules = visibleAdminModules(admin);
 
   const requiredPermission = getPermissionForDashboardPath(activePathname);
   const isRouteAllowed =

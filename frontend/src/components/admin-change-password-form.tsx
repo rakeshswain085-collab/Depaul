@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { ADMIN_MODULES, type AdminPermissionKey, type AdminRole } from "@/lib/admin-permissions";
+import { visibleAdminModules, type AdminPermissionKey, type AdminRole } from "@/lib/admin-permissions";
 
 type Props = {
   adminName: string;
@@ -40,10 +40,7 @@ export function AdminChangePasswordForm({
   const differsFromCurrent =
     newPassword.length > 0 && newPassword !== currentPassword;
 
-  const assignedJobs =
-    role === "superadmin"
-      ? ADMIN_MODULES
-      : ADMIN_MODULES.filter((mod) => permissions.includes(mod.key));
+  const assignedJobs = visibleAdminModules({ role, permissions });
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

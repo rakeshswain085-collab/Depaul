@@ -1,3 +1,4 @@
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -29,7 +30,9 @@ export default async function Leadership({
 }: {
   searchParams: Promise<{ saved?: string; error?: string }>;
 }) {
-  if (!(await getCurrentAdmin())) redirect("/admin/login");
+  const admin = await getCurrentAdmin();
+  if (!admin) redirect("/admin/login");
+  const hasSettings = hasAdminPermission(admin, "settings");
   const { messages, ready } = await leadershipMessages();
   const { saved, error } = await searchParams;
   const input =
@@ -46,8 +49,8 @@ export default async function Leadership({
             homepage
           </Link>
           . Change portraits in{" "}
-          <Link className="underline" href="/admin/dashboard/images">
-            Website Images
+          <Link className="underline" href={hasSettings ? "/admin/dashboard/settings?tab=images" : "/admin/dashboard/images"}>
+            {hasSettings ? "Website Settings" : "Website Images"}
           </Link>
           .
         </p>
