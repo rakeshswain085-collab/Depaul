@@ -83,6 +83,7 @@ public sealed class SyncEngine
 
         using var msg = new HttpRequestMessage(HttpMethod.Post, $"{config.ServerBaseUrl.TrimEnd('/')}/api/v1/accounting/connector/heartbeat");
         msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        ApplyStagingBypassHeader(msg, config);
         msg.Content = JsonContent.Create(new
         {
             status = statusCode,
@@ -209,6 +210,7 @@ public sealed class SyncEngine
             using var msg = new HttpRequestMessage(HttpMethod.Post, $"{config.ServerBaseUrl.TrimEnd('/')}/api/v1/accounting/connector/sync");
             msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             msg.Headers.Add("Idempotency-Key", idempotencyKey);
+            ApplyStagingBypassHeader(msg, config);
             msg.Content = new StringContent(payloadJson, Encoding.UTF8, "application/json");
             using var resp = await _http.SendAsync(msg, ct);
             return resp.IsSuccessStatusCode;
@@ -216,6 +218,23 @@ public sealed class SyncEngine
         catch
         {
             return false;
+        }
+    }
+
+    private static void ApplyStagingBypassHeader(HttpRequestMessage msg, ConnectorConfig config)
+    {
+        if (string.IsNullOrWhiteSpace(config.ProtectedStagingBypassSecret)) return;
+        try
+        {
+            var bypass = SecretStore.UnprotectString(config.ProtectedStagingBypassSecret);
+            if (!string.IsNullOrWhiteSpace(bypass))
+            {
+                msg.Headers.TryAddWithoutValidation("x-vercel-protection-bypass", bypass);
+            }
+        }
+        catch
+        {
+            // Ignore unreadable bypass token without breaking normal requests
         }
     }
 }

@@ -99,6 +99,6 @@ public static partial class SecretStore
     [GeneratedRegex(@"stc_[A-Za-z0-9_-]+")]
     private static partial Regex TokenRegex();
 
-    [GeneratedRegex(@"(password|token|secret|activationCode)\s*[:=]\s*""?[^\s,""}]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(password|token|secret|activationCode|x-vercel-protection-bypass)\s*[:=]\s*""?[^\s,""}]+", RegexOptions.IgnoreCase)]
     private static partial Regex SecretKeyRegex();
 }

@@ -28,6 +28,11 @@ public sealed class ConnectorConfig
     public string SelectedCompanyName { get; set; } = "";
     public string SelectedCompanyGuid { get; set; } = "";
     public string ProtectedAccessToken { get; set; } = "";
+    /// <summary>
+    /// Optional DPAPI-encrypted Vercel Protection Bypass header value for staging Preview environments only.
+    /// Never embedded in the installer, frontend, or Git repository.
+    /// </summary>
+    public string ProtectedStagingBypassSecret { get; set; } = "";
     public bool IsPaused { get; set; }
     public string LastTallyVersion { get; set; } = "";
     public DateTimeOffset? LastSuccessfulSyncAt { get; set; }
