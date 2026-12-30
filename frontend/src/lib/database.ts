@@ -64,9 +64,9 @@ export const db =
   new Pool({
     connectionString: getConnectionString(),
     ssl: { rejectUnauthorized: false },
-    max: 5,
+    max: 1,
     connectionTimeoutMillis: 15_000,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: 5_000,
     keepAlive: true,
   });
 
