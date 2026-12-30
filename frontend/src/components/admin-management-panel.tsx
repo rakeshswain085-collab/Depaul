@@ -165,6 +165,9 @@ export function AdminManagementPanel({
   const [tempPassword, setTempPassword] = useState("");
   const [showTempPassword, setShowTempPassword] = useState(true);
   const [role, setRole] = useState<AdminRole>("admin");
+  const [accountRoleOption, setAccountRoleOption] = useState<
+    "admin" | "principal" | "accountant" | "superadmin"
+  >("admin");
   const [mustChangePassword, setMustChangePassword] = useState(true);
   const [selectedPermissions, setSelectedPermissions] = useState<
     AdminPermissionKey[]
@@ -370,6 +373,7 @@ export function AdminManagementPanel({
       setMessage(data.message || "Teacher/Admin account created.");
       setName("");
       setDesignation("");
+      setAccountRoleOption("admin");
       setLoginId("");
       setEmail("");
       setTempPassword("");
@@ -954,12 +958,35 @@ export function AdminManagementPanel({
                     Account Role
                   </label>
                   <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as AdminRole)}
+                    value={accountRoleOption}
+                    onChange={(e) => {
+                      const next = e.target.value as
+                        | "admin"
+                        | "principal"
+                        | "accountant"
+                        | "superadmin";
+                      setAccountRoleOption(next);
+                      if (next === "superadmin") {
+                        setRole("superadmin");
+                      } else {
+                        setRole("admin");
+                        if (next === "principal") {
+                          setDesignation("Principal");
+                        } else if (next === "accountant") {
+                          setDesignation("Accountant");
+                        }
+                      }
+                    }}
                     className={inputClass}
                   >
                     <option value="admin">
                       Teacher / Staff Admin (Assigned Jobs Only)
+                    </option>
+                    <option value="principal">
+                      Principal
+                    </option>
+                    <option value="accountant">
+                      Accountant
                     </option>
                     <option value="superadmin">
                       Super Admin (Full Control)
