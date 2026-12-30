@@ -506,18 +506,18 @@ async function computeSecurityAudit(): Promise<SecurityAuditReport> {
     lastLoginAt: Date | string | null;
     sessionValidAfter: Date | string | null;
   }>(
-    `select id,
-            name,
-            email,
-            coalesce(login_id, '') as "loginId",
-            role,
-            is_active as "isActive",
-            coalesce(must_change_password, false) as "mustChangePassword",
-            password_changed_at as "passwordChangedAt",
-            last_login_at as "lastLoginAt",
-            session_valid_after as "sessionValidAfter"
-     from admins
-     order by case when role = 'superadmin' then 0 else 1 end, created_at desc`,
+    `select a.id,
+            a.name,
+            a.email,
+            coalesce(to_jsonb(a)->>'login_id', '') as "loginId",
+            a.role,
+            coalesce(a.is_active, true) as "isActive",
+            coalesce((to_jsonb(a)->>'must_change_password')::boolean, false) as "mustChangePassword",
+            to_jsonb(a)->>'password_changed_at' as "passwordChangedAt",
+            to_jsonb(a)->>'last_login_at' as "lastLoginAt",
+            to_jsonb(a)->>'session_valid_after' as "sessionValidAfter"
+     from admins a
+     order by case when a.role = 'superadmin' then 0 else 1 end, a.created_at desc`,
   );
 
   const adminAccounts: AdminSecuritySummary[] = adminsResult.rows.map((r) => ({
