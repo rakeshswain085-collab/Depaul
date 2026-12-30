@@ -62,22 +62,22 @@ export default async function ManageAdminsPage({
 
   const [adminsRes, tasksRes, websiteSettings] = await Promise.all([
     query<AdminRow>(
-      `select id,
-              name,
-              email,
-              coalesce(login_id, '') as "loginId",
-              coalesce(designation, '') as designation,
-              role,
-              coalesce(permissions, '[]'::jsonb) as permissions,
-              is_active as "isActive",
-              coalesce(must_change_password, false) as "mustChangePassword",
-              password_changed_at as "passwordChangedAt",
-              last_login_at as "lastLoginAt",
-              created_at as "createdAt"
-       from admins
+      `select a.id,
+              a.name,
+              a.email,
+              coalesce(to_jsonb(a)->>'login_id', '') as "loginId",
+              coalesce(to_jsonb(a)->>'designation', '') as designation,
+              a.role,
+              coalesce(to_jsonb(a)->'permissions', '[]'::jsonb) as permissions,
+              coalesce(a.is_active, true) as "isActive",
+              coalesce((to_jsonb(a)->>'must_change_password')::boolean, false) as "mustChangePassword",
+              to_jsonb(a)->>'password_changed_at' as "passwordChangedAt",
+              to_jsonb(a)->>'last_login_at' as "lastLoginAt",
+              a.created_at as "createdAt"
+       from admins a
        order by
-         case when role = 'superadmin' then 0 else 1 end,
-         created_at desc`,
+         case when a.role = 'superadmin' then 0 else 1 end,
+         a.created_at desc`,
     ),
     query<TaskRow>(
       `select t.id,
