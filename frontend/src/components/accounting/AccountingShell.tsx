@@ -52,35 +52,21 @@ export function AccountingShell({
       refreshUnread();
     };
 
-    refreshUnread();
-
-    // Durable PostgreSQL cursor catch-up for Vercel serverless reliability
+    // Lightweight initial cursor fetch (no persistent SSE holding DB pool slots!)
     fetch("/api/v1/accounting/realtime/poll?afterId=0")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (active && d?.lastId !== undefined) lastEventId = Number(d.lastId);
+        if (!active || d?.lastId === undefined) return;
+        lastEventId = Number(d.lastId);
+        setLiveConnected(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setLiveConnected(false);
+      });
 
-    const es = new EventSource("/api/v1/accounting/realtime");
-    es.addEventListener("connected", () => {
-      if (active) setLiveConnected(true);
-    });
-    es.addEventListener("accounting_update", (ev) => {
-      if (!active) return;
-      try {
-        emitUpdates([JSON.parse((ev as MessageEvent).data)]);
-      } catch {
-        window.dispatchEvent(new CustomEvent("depaul-accounting-update"));
-      }
-    });
-    es.onerror = () => {
-      if (active) setLiveConnected(false);
-    };
-
-    // Fallback poll every 20s so updates never stall across serverless cold starts
-    const pollTimer = setInterval(() => {
-      if (!active) return;
+    // Low-data, visibility-aware 60s poll (pauses automatically when tab is hidden)
+    const poll = () => {
+      if (!active || document.visibilityState !== "visible") return;
       fetch(`/api/v1/accounting/realtime/poll?afterId=${lastEventId}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
@@ -92,12 +78,18 @@ export function AccountingShell({
         .catch(() => {
           if (active) setLiveConnected(false);
         });
-    }, 20000);
+    };
+
+    const pollTimer = setInterval(poll, 60000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") poll();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       active = false;
       clearInterval(pollTimer);
-      es.close();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

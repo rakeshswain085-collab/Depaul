@@ -66,6 +66,40 @@ export async function createAdminSession(
   });
 }
 
+type CachedAdminRecord = {
+  value: {
+    id: string;
+    name: string;
+    email: string;
+    role: "admin" | "superadmin";
+    sid: string;
+    legacy: boolean;
+    loginId: string;
+    designation: string;
+    mustChangePassword: boolean;
+    permissions: AdminPermissionKey[];
+    erp_role: string | null;
+    grants: string[];
+    flags: string[];
+    mfa: boolean;
+  };
+  expiresAt: number;
+};
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __depaulAdminAuthCache: Map<string, CachedAdminRecord> | undefined;
+}
+
+const AUTH_CACHE_TTL_MS = 30_000;
+
+function getAuthCache() {
+  if (!globalThis.__depaulAdminAuthCache) {
+    globalThis.__depaulAdminAuthCache = new Map();
+  }
+  return globalThis.__depaulAdminAuthCache;
+}
+
 export async function getCurrentAdmin(workspace = false, allowPasswordChange = false) {
   const cookieStore = await cookies();
   const h = await headers();
@@ -83,6 +117,13 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
 
     if (!payload.sub || typeof payload.sid !== "string") return null;
 
+    const cacheKey = `${payload.sub}:${payload.sid}:${workspace ? 1 : 0}:${allowPasswordChange ? 1 : 0}`;
+    const cache = getAuthCache();
+    const cached = cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+
     if (payload.localBinding) {
       if (workspace || !(await preErpLogin())) return null;
       const {
@@ -99,7 +140,7 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
       );
       if (!row || payload.localBinding !== binding(row.password_hash))
         return null;
-      return {
+      const resolved = {
         id: row.id,
         name: row.name,
         email: row.email,
@@ -115,6 +156,9 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
         flags: [] as string[],
         mfa: false,
       };
+      if (cache.size > 100) cache.clear();
+      cache.set(cacheKey, { value: resolved, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+      return resolved;
     }
     const result = await query<{
       id: string;
@@ -143,7 +187,7 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
     )
       return null;
 
-    return {
+    const resolved = {
       ...admin,
       legacy: false,
       loginId: admin.email,
@@ -155,6 +199,9 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
       email: admin.email,
       role: admin.role,
     };
+    if (cache.size > 100) cache.clear();
+    cache.set(cacheKey, { value: resolved, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+    return resolved;
   } catch {
     return null;
   }
@@ -164,11 +211,13 @@ export async function destroyAdminSession() {
   const cookieStore = await cookies();
 
   const a = await getCurrentAdmin(true);
-  if (a)
+  if (a) {
+    invalidateAdminAuthCache(a.id);
     await query(
       "with r as (update erp_sessions set revoked=now() where id=$1 returning actor) insert into erp_log(actor,event) select actor,'logout' from r",
       [a.sid],
     );
+  }
   cookieStore.set(COOKIE_NAME, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -200,6 +249,14 @@ export async function requireAdminAuthorization(
   return { ok: true as const, admin };
 }
 
-export function invalidateAdminAuthCache(_adminId?: string): void {
-  void _adminId;
+export function invalidateAdminAuthCache(adminId?: string): void {
+  const cache = globalThis.__depaulAdminAuthCache;
+  if (!cache) return;
+  if (!adminId) {
+    cache.clear();
+    return;
+  }
+  for (const key of cache.keys()) {
+    if (key.startsWith(`${adminId}:`)) cache.delete(key);
+  }
 }

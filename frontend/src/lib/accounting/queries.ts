@@ -3,7 +3,18 @@ import "server-only";
 import { query } from "@/lib/database";
 import { getBusinessDate, toDecimalString, type ConnectorStatus, type DashboardSummary } from "./types";
 
-export async function getAccountingSettings() {
+type TtlEntry<T> = { value: T; expiresAt: number };
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __depaulAccSettingsCache: TtlEntry<Awaited<ReturnType<typeof fetchAccountingSettings>>> | undefined;
+  // eslint-disable-next-line no-var
+  var __depaulAccSummaryCache: Map<string, TtlEntry<DashboardSummary>> | undefined;
+  // eslint-disable-next-line no-var
+  var __depaulAccAnalyticsCache: TtlEntry<unknown> | undefined;
+}
+
+async function fetchAccountingSettings() {
   const { rows } = await query<{
     id: string;
     school_name: string;
@@ -39,7 +50,20 @@ export async function getAccountingSettings() {
   );
 }
 
+export async function getAccountingSettings() {
+  const cached = globalThis.__depaulAccSettingsCache;
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const value = await fetchAccountingSettings();
+  globalThis.__depaulAccSettingsCache = { value, expiresAt: Date.now() + 60_000 };
+  return value;
+}
+
 export async function getDashboardSummary(companyId?: string | null): Promise<DashboardSummary> {
+  const key = companyId || "all";
+  const cache = (globalThis.__depaulAccSummaryCache ??= new Map());
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
   const settings = await getAccountingSettings();
   const tz = settings.timezone || "Asia/Kolkata";
   const businessDate = getBusinessDate(tz);
@@ -143,7 +167,7 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
   const admFeeFromLedger = Number(tx?.today_adm_fee ?? 0);
   const admFeeFromTable = Number(admAgg.rows[0]?.today_adm_paid ?? 0);
 
-  return {
+  const summary: DashboardSummary = {
     businessDate,
     timezone: tz,
     todayTotalTransactions: tx?.today_count ?? 0,
@@ -169,6 +193,8 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
     failedSyncRecords: dev?.failed_records ?? 0,
     isDataStale,
   };
+  cache.set(key, { value: summary, expiresAt: Date.now() + 20_000 });
+  return summary;
 }
 
 export type TransactionQueryParams = {
@@ -260,6 +286,19 @@ export async function listTransactions(p: TransactionQueryParams) {
 }
 
 export async function getAnalyticsData() {
+  const cached = globalThis.__depaulAccAnalyticsCache;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value as {
+      dailyTrends: { day: string; income: string; expense: string }[];
+      monthlyTrends: { month: string; income: string; expense: string }[];
+      paymentMethods: { method: string; total: string; count: number }[];
+      classWise: { class_name: string; collected: string; pending: string }[];
+      expenseCategories: { category: string; total: string }[];
+      budgets: { id: string; academic_year: string; category: string; budget_type: string; allocated_amount: string }[];
+      forecast: { isEstimate: boolean; method: string; projectedNextMonthIncome: string };
+    };
+  }
+
   const [dailyTrends, monthlyTrends, paymentMethods, classWise, expenseCategories, budgets] =
     await Promise.all([
       query<{ day: string; income: string; expense: string }>(
@@ -321,7 +360,7 @@ export async function getAnalyticsData() {
       ? (recent.reduce((a, b) => a + b, 0) / recent.length).toFixed(2)
       : "0.00";
 
-  return {
+  const result = {
     dailyTrends: dailyTrends.rows,
     monthlyTrends: monthlyTrends.rows,
     paymentMethods: paymentMethods.rows,
@@ -334,4 +373,6 @@ export async function getAnalyticsData() {
       projectedNextMonthIncome: forecastMonthlyIncome,
     },
   };
+  globalThis.__depaulAccAnalyticsCache = { value: result, expiresAt: Date.now() + 30_000 };
+  return result;
 }
