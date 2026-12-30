@@ -15,7 +15,10 @@ export type AdminPermissionKey =
   | "leadership-messages"
   | "social-links"
   | "settings"
-  | "web-design";
+  | "web-design"
+  | "accountant"
+  | "principal"
+  | "accounting";
 
 export type AdminModuleDefinition = {
   key: AdminPermissionKey;
@@ -125,6 +128,30 @@ export const ADMIN_MODULES: readonly AdminModuleDefinition[] = [
     description:
       "Open the live public website in visual edit mode to edit text, images, colors, fonts, and layout directly.",
     href: "/admin/dashboard/web-design",
+  },
+  {
+    key: "accountant",
+    title: "Accountant Portal",
+    description:
+      "Access the Accountant dashboard, Tally ERP Connector, transactions, student fees, vouchers, and financial reports.",
+    href: "/admin/dashboard/accountant",
+    featured: true,
+  },
+  {
+    key: "principal",
+    title: "Principal Finance",
+    description:
+      "Monitor school fee collections, admissions, daily transactions, income/expenses, and approve financial requests.",
+    href: "/admin/dashboard/principal",
+    featured: true,
+  },
+  {
+    key: "accounting",
+    title: "Financial Control Panel",
+    description:
+      "Manage accounting settings, granular financial permissions, Tally connected devices, audit logs, and emergency revocation.",
+    href: "/admin/dashboard/accounting",
+    featured: true,
   },
 ] as const;
 
