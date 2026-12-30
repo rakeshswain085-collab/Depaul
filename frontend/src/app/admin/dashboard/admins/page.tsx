@@ -97,7 +97,7 @@ export default async function ManageAdminsPage({
        order by
          case t.status when 'Pending' then 0 when 'In Progress' then 1 else 2 end,
          t.created_at desc`,
-    ),
+    ).catch(() => ({ rows: [] as TaskRow[] })),
     getWebsiteSettings(),
   ]);
 
