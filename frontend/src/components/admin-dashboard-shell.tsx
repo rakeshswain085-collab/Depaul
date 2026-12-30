@@ -161,6 +161,33 @@ export function AdminDashboardShell({
               </Link>
             </>
           )}
+
+          <div className="col-span-2 my-1.5 border-t border-slate-800 pt-2 md:col-span-1">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+              Accounting &amp; Tally ERP
+            </p>
+          </div>
+          <Link
+            href="/admin/dashboard/accountant"
+            prefetch={false}
+            className="rounded-lg px-3 py-2 text-sm text-teal-300 transition hover:bg-slate-800 hover:text-white"
+          >
+            Accountant Portal
+          </Link>
+          <Link
+            href="/admin/dashboard/principal"
+            prefetch={false}
+            className="rounded-lg px-3 py-2 text-sm text-sky-300 transition hover:bg-slate-800 hover:text-white"
+          >
+            Principal Finance
+          </Link>
+          <Link
+            href="/admin/dashboard/accounting"
+            prefetch={false}
+            className="rounded-lg px-3 py-2 text-sm text-amber-300 transition hover:bg-slate-800 hover:text-white"
+          >
+            Financial Control Panel
+          </Link>
         </nav>
 
         <div className="mt-6 space-y-2 border-t border-slate-800 pt-4">

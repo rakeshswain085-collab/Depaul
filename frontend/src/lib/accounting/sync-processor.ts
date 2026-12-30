@@ -1,0 +1,789 @@
+import "server-only";
+
+import { createHash } from "node:crypto";
+import { db, query } from "@/lib/database";
+import {
+  createNotification,
+  logAccountingAudit,
+  publishRealtimeEvent,
+} from "./auth";
+import { toDecimalString } from "./types";
+
+export type IncomingCompany = {
+  tallyCompanyGuid: string;
+  tallyCompanyName: string;
+  address?: string;
+  state?: string;
+  country?: string;
+  currencyCode?: string;
+  tallyVersion?: string;
+  booksFrom?: string | null;
+  financialYearStart?: string | null;
+  financialYearLabel?: string;
+  financialYearEnd?: string | null;
+};
+
+export type IncomingGroup = {
+  tallyGuid: string;
+  tallyMasterId?: string;
+  tallyAlterId?: number;
+  name: string;
+  parentGroupName?: string;
+  primaryGroupType?: string;
+  isRevenue?: boolean;
+};
+
+export type IncomingLedger = {
+  tallyGuid: string;
+  tallyMasterId?: string;
+  tallyAlterId?: number;
+  name: string;
+  alias?: string;
+  parentGroupName?: string;
+  openingBalance?: string | number;
+  closingBalance?: string | number;
+  bankAccountNoMasked?: string;
+  ifscCode?: string;
+  isDeleted?: boolean;
+};
+
+export type IncomingVoucherEntry = {
+  ledgerName: string;
+  entryType: "debit" | "credit";
+  amount: string | number;
+  billReference?: string;
+  costCenter?: string;
+  paymentInstrumentNo?: string;
+  paymentInstrumentDate?: string | null;
+  bankName?: string;
+};
+
+export type IncomingVoucher = {
+  tallyGuid: string;
+  tallyMasterId?: string;
+  tallyAlterId?: number;
+  voucherNumber?: string;
+  voucherType: string;
+  voucherDate: string; // YYYY-MM-DD
+  effectiveDate?: string | null;
+  recordedAt?: string | null;
+  narration?: string;
+  partyLedgerName?: string;
+  referenceNumber?: string;
+  paymentMethod?: string;
+  isCancelled?: boolean;
+  isOptional?: boolean;
+  isDeleted?: boolean;
+  createdByTally?: string;
+  sourceSystem?: "tally" | "tally_erp9" | "tally_prime" | "tally_prime_edit_log";
+  sourceVersion?: string;
+  entries: IncomingVoucherEntry[];
+};
+
+function inferLedgerType(name: string, parent: string): string {
+  const s = `${name} ${parent}`.toLowerCase();
+  if (s.includes("cash")) return "cash";
+  if (s.includes("bank")) return "bank";
+  if (s.includes("salary") || s.includes("wages") || s.includes("payroll")) return "salary";
+  if (s.includes("refund")) return "refund";
+  if (s.includes("admission")) return "admission_fee";
+  if (s.includes("tuition")) return "tuition_fee";
+  if (s.includes("transport") || s.includes("bus")) return "transport_fee";
+  if (s.includes("exam")) return "exam_fee";
+  if (s.includes("fee")) return "fee_income";
+  if (s.includes("expense") || s.includes("indirect exp") || s.includes("direct exp")) return "expense";
+  if (s.includes("income") || s.includes("receipt")) return "other_income";
+  if (s.includes("sundry debtor") || s.includes("student")) return "student";
+  return "general";
+}
+
+function inferPrimaryGroupType(name: string, parent: string): string {
+  const s = `${name} ${parent}`.toLowerCase();
+  if (s.includes("cash")) return "Cash";
+  if (s.includes("bank")) return "Bank";
+  if (s.includes("salary")) return "Salary";
+  if (s.includes("fee")) return "FeeIncome";
+  if (s.includes("income") || s.includes("sales")) return "Income";
+  if (s.includes("expense") || s.includes("purchase")) return "Expenses";
+  if (s.includes("asset") || s.includes("debtor")) return "Assets";
+  if (s.includes("liabilit") || s.includes("creditor") || s.includes("loan")) return "Liabilities";
+  if (s.includes("capital") || s.includes("equity") || s.includes("reserve")) return "Equity";
+  return "Other";
+}
+
+function normalizePaymentMethod(raw?: string, entries?: IncomingVoucherEntry[]): string {
+  const s = `${raw ?? ""} ${(entries ?? []).map((e) => `${e.ledgerName} ${e.bankName ?? ""}`).join(" ")}`.toLowerCase();
+  if (s.includes("upi") || s.includes("gpay") || s.includes("phonepe") || s.includes("paytm")) return "UPI";
+  if (s.includes("cheque") || s.includes("chq")) return "Cheque";
+  if (s.includes("demand draft") || /\bdd\b/.test(s)) return "DD";
+  if (s.includes("card") || s.includes("pos")) return "Card";
+  if (s.includes("neft") || s.includes("rtgs") || s.includes("imps") || s.includes("bank transfer")) return "Bank Transfer";
+  if (s.includes("online") || s.includes("gateway")) return "Online";
+  if (s.includes("cash")) return "Cash";
+  if (s.includes("bank")) return "Bank Transfer";
+  if (s.includes("journal")) return "Journal";
+  return "Unknown";
+}
+
+function classifyTransactionCategory(voucherType: string, entries: IncomingVoucherEntry[], narration: string): string {
+  const vt = voucherType.toLowerCase();
+  const text = `${narration} ${entries.map((e) => e.ledgerName).join(" ")}`.toLowerCase();
+  if (vt.includes("contra")) return "Contra";
+  if (vt.includes("journal")) return "Journal";
+  if (text.includes("refund") || vt.includes("credit note")) return "Refund";
+  if (text.includes("salary") || text.includes("payroll") || text.includes("wages")) return "Salary";
+  if (vt.includes("payment") || vt.includes("purchase")) return "Expenditure";
+  if (text.includes("admission")) return "Admission Fee";
+  if (text.includes("registration")) return "Registration Fee";
+  if (text.includes("development")) return "Development Fee";
+  if (text.includes("tuition")) return "Tuition Fee";
+  if (text.includes("transport") || text.includes("bus")) return "Transport Fee";
+  if (text.includes("exam")) return "Examination Fee";
+  if (text.includes("library")) return "Library Fee";
+  if (text.includes("lab")) return "Laboratory Fee";
+  if (text.includes("hostel")) return "Hostel Fee";
+  if (text.includes("fee")) return "Other Fee";
+  return vt.includes("receipt") || vt.includes("sales") ? "Other Income" : "Journal";
+}
+
+export async function upsertCompany(
+  input: IncomingCompany,
+  deviceId: string,
+  correlationId: string,
+): Promise<{ companyId: string; financialYearId: string | null }> {
+  const { rows } = await query<{ id: string }>(
+    `insert into accounting_companies (
+      tally_company_guid, tally_company_name, display_name, address, state, country,
+      currency_code, tally_version, books_from, financial_year_start, is_primary, is_active, updated_at
+    ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+      not exists (select 1 from accounting_companies), true, now()
+    )
+    on conflict (tally_company_guid) do update set
+      tally_company_name = excluded.tally_company_name,
+      address = coalesce(nullif(excluded.address, ''), accounting_companies.address),
+      state = coalesce(nullif(excluded.state, ''), accounting_companies.state),
+      country = coalesce(nullif(excluded.country, ''), accounting_companies.country),
+      currency_code = excluded.currency_code,
+      tally_version = coalesce(nullif(excluded.tally_version, ''), accounting_companies.tally_version),
+      books_from = coalesce(excluded.books_from, accounting_companies.books_from),
+      financial_year_start = coalesce(excluded.financial_year_start, accounting_companies.financial_year_start),
+      updated_at = now()
+    returning id`,
+    [
+      input.tallyCompanyGuid.trim(),
+      input.tallyCompanyName.trim(),
+      input.tallyCompanyName.trim(),
+      input.address ?? "",
+      input.state ?? "Odisha",
+      input.country ?? "India",
+      (input.currencyCode ?? "INR").toUpperCase().slice(0, 3),
+      input.tallyVersion ?? "",
+      input.booksFrom ?? null,
+      input.financialYearStart ?? null,
+    ],
+  );
+  const companyId = rows[0].id;
+
+  let financialYearId: string | null = null;
+  if (input.financialYearStart) {
+    const startDate = input.financialYearStart;
+    const endDate =
+      input.financialYearEnd ??
+      `${Number(startDate.slice(0, 4)) + 1}-03-31`;
+    const label =
+      input.financialYearLabel ??
+      `FY ${startDate.slice(0, 4)}-${endDate.slice(2, 4)}`;
+    const fy = await query<{ id: string }>(
+      `insert into accounting_financial_years (company_id, label, start_date, end_date, is_current)
+       values ($1, $2, $3, $4, true)
+       on conflict (company_id, start_date, end_date) do update set
+         label = excluded.label, is_current = true, updated_at = now()
+       returning id`,
+      [companyId, label, startDate, endDate],
+    );
+    financialYearId = fy.rows[0]?.id ?? null;
+  }
+
+  await query(
+    `update accounting_connector_devices
+     set company_id = $1, tally_company_name = $2, tally_company_guid = $3,
+         tally_version = coalesce(nullif($4,''), tally_version),
+         financial_year_label = coalesce(nullif($5,''), financial_year_label),
+         updated_at = now()
+     where id = $6`,
+    [
+      companyId,
+      input.tallyCompanyName.trim(),
+      input.tallyCompanyGuid.trim(),
+      input.tallyVersion ?? "",
+      input.financialYearLabel ?? "",
+      deviceId,
+    ],
+  );
+
+  await publishRealtimeEvent({
+    companyId,
+    eventType: "company_synced",
+    payload: { companyId, name: input.tallyCompanyName },
+    dedupeKey: `company:${companyId}:${correlationId}`,
+  });
+
+  return { companyId, financialYearId };
+}
+
+export async function syncGroupsAndLedgers(params: {
+  companyId: string;
+  deviceId: string;
+  groups?: IncomingGroup[];
+  ledgers?: IncomingLedger[];
+  correlationId: string;
+}): Promise<{ groupsSynced: number; ledgersSynced: number; maxAlterId: number }> {
+  let groupsSynced = 0;
+  let ledgersSynced = 0;
+  let maxAlterId = 0;
+
+  for (const g of params.groups ?? []) {
+    const primaryType = inferPrimaryGroupType(g.name, g.parentGroupName ?? "");
+    const alterId = Number(g.tallyAlterId ?? 0);
+    if (alterId > maxAlterId) maxAlterId = alterId;
+
+    await query(
+      `insert into accounting_groups (
+        company_id, tally_guid, tally_master_id, tally_alter_id, name,
+        parent_group_name, primary_group_type, is_revenue, synced_at, updated_at
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,now(),now())
+      on conflict (company_id, tally_guid) do update set
+        tally_master_id = excluded.tally_master_id,
+        tally_alter_id = greatest(accounting_groups.tally_alter_id, excluded.tally_alter_id),
+        name = excluded.name,
+        parent_group_name = excluded.parent_group_name,
+        primary_group_type = excluded.primary_group_type,
+        is_revenue = excluded.is_revenue,
+        synced_at = now(),
+        updated_at = now()`,
+      [
+        params.companyId,
+        g.tallyGuid,
+        g.tallyMasterId ?? "",
+        alterId,
+        g.name.slice(0, 200),
+        g.parentGroupName ?? "",
+        primaryType,
+        Boolean(g.isRevenue),
+      ],
+    );
+    groupsSynced += 1;
+  }
+
+  for (const l of params.ledgers ?? []) {
+    const alterId = Number(l.tallyAlterId ?? 0);
+    if (alterId > maxAlterId) maxAlterId = alterId;
+    const ledgerType = inferLedgerType(l.name, l.parentGroupName ?? "");
+
+    await query(
+      `insert into accounting_ledgers (
+        company_id, tally_guid, tally_master_id, tally_alter_id, name, alias,
+        parent_group_name, ledger_type, opening_balance, closing_balance,
+        bank_account_no_masked, ifsc_code, is_deleted_in_tally, synced_at, updated_at
+      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),now())
+      on conflict (company_id, tally_guid) do update set
+        tally_master_id = excluded.tally_master_id,
+        tally_alter_id = greatest(accounting_ledgers.tally_alter_id, excluded.tally_alter_id),
+        name = excluded.name,
+        alias = excluded.alias,
+        parent_group_name = excluded.parent_group_name,
+        ledger_type = excluded.ledger_type,
+        opening_balance = excluded.opening_balance,
+        closing_balance = excluded.closing_balance,
+        bank_account_no_masked = coalesce(nullif(excluded.bank_account_no_masked,''), accounting_ledgers.bank_account_no_masked),
+        ifsc_code = coalesce(nullif(excluded.ifsc_code,''), accounting_ledgers.ifsc_code),
+        is_deleted_in_tally = excluded.is_deleted_in_tally,
+        synced_at = now(),
+        updated_at = now()`,
+      [
+        params.companyId,
+        l.tallyGuid,
+        l.tallyMasterId ?? "",
+        alterId,
+        l.name.slice(0, 250),
+        l.alias ?? "",
+        l.parentGroupName ?? "",
+        ledgerType,
+        toDecimalString(l.openingBalance),
+        toDecimalString(l.closingBalance),
+        l.bankAccountNoMasked ?? "",
+        l.ifscCode ?? "",
+        Boolean(l.isDeleted),
+      ],
+    );
+    ledgersSynced += 1;
+  }
+
+  if (maxAlterId > 0) {
+    await query(
+      `insert into accounting_sync_checkpoints (company_id, device_id, stream_name, last_alter_id, updated_at)
+       values ($1, $2, 'ledgers', $3, now())
+       on conflict (company_id, stream_name) do update set
+         last_alter_id = greatest(accounting_sync_checkpoints.last_alter_id, excluded.last_alter_id),
+         device_id = excluded.device_id,
+         updated_at = now()`,
+      [params.companyId, params.deviceId, maxAlterId],
+    );
+  }
+
+  await publishRealtimeEvent({
+    companyId: params.companyId,
+    eventType: "ledgers_synced",
+    payload: { groupsSynced, ledgersSynced },
+    dedupeKey: `ledgers:${params.companyId}:${params.correlationId}`,
+  });
+
+  return { groupsSynced, ledgersSynced, maxAlterId };
+}
+
+export async function syncVouchersBatch(params: {
+  companyId: string;
+  deviceId: string;
+  vouchers: IncomingVoucher[];
+  correlationId: string;
+  jobId?: string;
+}): Promise<{
+  inserted: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  maxAlterId: number;
+}> {
+  let inserted = 0;
+  let updated = 0;
+  let skipped = 0;
+  let failed = 0;
+  let maxAlterId = 0;
+
+  const settingsRes = await query<{
+    large_transaction_threshold: string;
+    duplicate_detection_window_minutes: number;
+  }>(`select large_transaction_threshold, duplicate_detection_window_minutes from accounting_settings where id='default'`);
+  const largeThreshold = Number(settingsRes.rows[0]?.large_transaction_threshold ?? 25000);
+
+  for (const v of params.vouchers) {
+    const client = await db.connect();
+    try {
+      await client.query("begin");
+
+      const alterId = Number(v.tallyAlterId ?? 0);
+      if (alterId > maxAlterId) maxAlterId = alterId;
+
+      const entries = Array.isArray(v.entries) ? v.entries : [];
+      let totalDebitCents = 0;
+      let totalCreditCents = 0;
+      for (const e of entries) {
+        const cents = Math.round(Math.abs(Number(e.amount || 0)) * 100);
+        if (e.entryType === "debit") totalDebitCents += cents;
+        else totalCreditCents += cents;
+      }
+      const totalDebit = (totalDebitCents / 100).toFixed(2);
+      const totalCredit = (totalCreditCents / 100).toFixed(2);
+      const netAmount = (Math.max(totalDebitCents, totalCreditCents) / 100).toFixed(2);
+
+      const status = v.isDeleted
+        ? "deleted_in_tally"
+        : v.isCancelled
+          ? "cancelled"
+          : v.isOptional
+            ? "optional"
+            : "active";
+
+      const payloadHash = createHash("sha256")
+        .update(
+          JSON.stringify({
+            guid: v.tallyGuid,
+            number: v.voucherNumber,
+            type: v.voucherType,
+            date: v.voucherDate,
+            status,
+            entries: entries.map((e) => [e.ledgerName, e.entryType, toDecimalString(e.amount)]),
+          }),
+        )
+        .digest("hex");
+
+      // Check existing voucher
+      const existingRes = await client.query<{
+        id: string;
+        status: string;
+        payload_hash: string;
+        version_no: number;
+      }>(
+        `select id, status, payload_hash, version_no
+         from accounting_vouchers where company_id = $1 and tally_guid = $2`,
+        [params.companyId, v.tallyGuid],
+      );
+      const existing = existingRes.rows[0];
+
+      if (existing && existing.payload_hash === payloadHash) {
+        skipped += 1;
+        await client.query("commit");
+        continue;
+      }
+
+      const fyRes = await client.query<{ id: string }>(
+        `select id from accounting_financial_years
+         where company_id = $1 and start_date <= $2::date and end_date >= $2::date
+         limit 1`,
+        [params.companyId, v.voucherDate],
+      );
+      const financialYearId = fyRes.rows[0]?.id ?? null;
+
+      const paymentMethod = normalizePaymentMethod(v.paymentMethod, entries);
+      let voucherId: string;
+      let changeType: "created" | "modified" | "cancelled" | "deleted_in_tally" = "created";
+      let versionNo = 1;
+
+      if (!existing) {
+        const ins = await client.query<{ id: string }>(
+          `insert into accounting_vouchers (
+            company_id, financial_year_id, tally_guid, tally_master_id, tally_alter_id,
+            voucher_number, voucher_type, voucher_date, effective_date, recorded_at,
+            narration, party_ledger_name, reference_number, payment_method,
+            total_debit, total_credit, net_amount, status, is_cancelled, is_optional,
+            is_deleted_in_tally, version_no, payload_hash, source_system, source_version,
+            created_by_tally, first_synced_at, last_synced_at
+          ) values (
+            $1,$2,$3,$4,$5,$6,$7,$8::date,$9::date,$10,$11,$12,$13,$14,
+            $15,$16,$17,$18,$19,$20,$21,1,$22,$23,$24,$25,now(),now()
+          ) returning id`,
+          [
+            params.companyId,
+            financialYearId,
+            v.tallyGuid,
+            v.tallyMasterId ?? "",
+            alterId,
+            v.voucherNumber ?? "",
+            v.voucherType,
+            v.voucherDate,
+            v.effectiveDate ?? null,
+            v.recordedAt ?? null,
+            v.narration ?? "",
+            v.partyLedgerName ?? "",
+            v.referenceNumber ?? "",
+            paymentMethod,
+            totalDebit,
+            totalCredit,
+            netAmount,
+            status,
+            Boolean(v.isCancelled),
+            Boolean(v.isOptional),
+            Boolean(v.isDeleted),
+            payloadHash,
+            v.sourceSystem ?? "tally",
+            v.sourceVersion ?? "",
+            v.createdByTally ?? "",
+          ],
+        );
+        voucherId = ins.rows[0].id;
+        inserted += 1;
+      } else {
+        voucherId = existing.id;
+        versionNo = existing.version_no + 1;
+        changeType = v.isDeleted
+          ? "deleted_in_tally"
+          : v.isCancelled
+            ? "cancelled"
+            : "modified";
+        await client.query(
+          `update accounting_vouchers set
+            financial_year_id = $2,
+            tally_alter_id = greatest(tally_alter_id, $3),
+            voucher_number = $4,
+            voucher_type = $5,
+            voucher_date = $6::date,
+            narration = $7,
+            party_ledger_name = $8,
+            reference_number = $9,
+            payment_method = $10,
+            total_debit = $11,
+            total_credit = $12,
+            net_amount = $13,
+            status = $14,
+            is_cancelled = $15,
+            is_optional = $16,
+            is_deleted_in_tally = $17,
+            version_no = $18,
+            payload_hash = $19,
+            last_synced_at = now(),
+            updated_at = now()
+          where id = $1`,
+          [
+            voucherId,
+            financialYearId,
+            alterId,
+            v.voucherNumber ?? "",
+            v.voucherType,
+            v.voucherDate,
+            v.narration ?? "",
+            v.partyLedgerName ?? "",
+            v.referenceNumber ?? "",
+            paymentMethod,
+            totalDebit,
+            totalCredit,
+            netAmount,
+            v.isCancelled || v.isDeleted ? status : "modified",
+            Boolean(v.isCancelled),
+            Boolean(v.isOptional),
+            Boolean(v.isDeleted),
+            versionNo,
+            payloadHash,
+          ],
+        );
+        await client.query(`delete from accounting_voucher_entries where voucher_id = $1`, [voucherId]);
+        updated += 1;
+      }
+
+      // Record immutable version history
+      await client.query(
+        `insert into accounting_voucher_versions (
+          voucher_id, company_id, version_no, tally_alter_id, change_type,
+          previous_status, new_status, snapshot, changed_by
+        ) values ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9)`,
+        [
+          voucherId,
+          params.companyId,
+          versionNo,
+          alterId,
+          changeType,
+          existing?.status ?? null,
+          status,
+          JSON.stringify(v),
+          `device:${params.deviceId}`,
+        ],
+      );
+
+      // Insert entries
+      for (let i = 0; i < entries.length; i += 1) {
+        const e = entries[i];
+        await client.query(
+          `insert into accounting_voucher_entries (
+            voucher_id, company_id, line_no, ledger_name, entry_type, amount,
+            bill_reference, cost_center, payment_instrument_no, payment_instrument_date, bank_name
+          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11)`,
+          [
+            voucherId,
+            params.companyId,
+            i + 1,
+            e.ledgerName,
+            e.entryType,
+            toDecimalString(Math.abs(Number(e.amount || 0))),
+            e.billReference ?? "",
+            e.costCenter ?? "",
+            e.paymentInstrumentNo ?? "",
+            e.paymentInstrumentDate ?? null,
+            e.bankName ?? "",
+          ],
+        );
+      }
+
+      // Upsert normalized transaction record (never delete on cancel!)
+      const category = classifyTransactionCategory(v.voucherType, entries, v.narration ?? "");
+      const direction: "debit" | "credit" =
+        ["Expenditure", "Salary", "Refund"].includes(category) ? "debit" : "credit";
+
+      const primaryLedger =
+        v.partyLedgerName ||
+        entries.find((e) => !/cash|bank/i.test(e.ledgerName))?.ledgerName ||
+        entries[0]?.ledgerName ||
+        "";
+
+      // Verified student mapping lookup (never auto-create students from Tally ledgers!)
+      const mapRes = primaryLedger
+        ? await client.query<{
+            student_id: string;
+            admission_number: string;
+            student_name: string;
+            class_name: string;
+            section: string;
+          }>(
+            `select m.student_id, m.admission_number, s.name as student_name, s.class_name, s.section
+             from student_ledger_mappings m
+             join students s on s.id = m.student_id
+             where m.company_id = $1 and lower(m.tally_ledger_name) = lower($2)
+               and m.verification_status = 'verified'
+             limit 1`,
+            [params.companyId, primaryLedger],
+          )
+        : { rows: [] };
+      const mappedStudent = mapRes.rows[0] ?? null;
+
+      // Anomaly flags (read-only flags, never modifies accounting amounts!)
+      const anomalyFlags: string[] = [];
+      if (Number(netAmount) >= largeThreshold) anomalyFlags.push("large_transaction");
+      if (status === "cancelled") anomalyFlags.push("cancelled_voucher");
+      if (status === "deleted_in_tally") anomalyFlags.push("deleted_in_tally");
+
+      const txStatus =
+        status === "deleted_in_tally"
+          ? "deleted_in_tally"
+          : status === "cancelled"
+            ? "cancelled"
+            : changeType === "modified"
+              ? "modified"
+              : anomalyFlags.length > 0
+                ? "flagged"
+                : "confirmed";
+
+      await client.query(
+        `insert into accounting_transactions (
+          company_id, financial_year_id, voucher_id, student_id, source_unique_key,
+          transaction_date, transaction_time, voucher_number, voucher_type,
+          student_admission_no, student_name, class_name, section,
+          category, ledger_name, payment_method, amount, direction, status,
+          source_system, created_by_name, notes, anomaly_flags, last_synced_at, updated_at
+        ) values (
+          $1,$2,$3,$4,$5,$6::date,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb,now(),now()
+        )
+        on conflict (company_id, source_unique_key) do update set
+          financial_year_id = excluded.financial_year_id,
+          student_id = coalesce(excluded.student_id, accounting_transactions.student_id),
+          voucher_number = excluded.voucher_number,
+          voucher_type = excluded.voucher_type,
+          student_admission_no = coalesce(nullif(excluded.student_admission_no,''), accounting_transactions.student_admission_no),
+          student_name = coalesce(nullif(excluded.student_name,''), accounting_transactions.student_name),
+          class_name = coalesce(nullif(excluded.class_name,''), accounting_transactions.class_name),
+          section = coalesce(nullif(excluded.section,''), accounting_transactions.section),
+          category = excluded.category,
+          ledger_name = excluded.ledger_name,
+          payment_method = excluded.payment_method,
+          amount = excluded.amount,
+          direction = excluded.direction,
+          status = excluded.status,
+          notes = excluded.notes,
+          anomaly_flags = excluded.anomaly_flags,
+          last_synced_at = now(),
+          updated_at = now()`,
+        [
+          params.companyId,
+          financialYearId,
+          voucherId,
+          mappedStudent?.student_id ?? null,
+          `tally:${v.tallyGuid}`,
+          v.voucherDate,
+          v.recordedAt ?? null,
+          v.voucherNumber ?? "",
+          v.voucherType,
+          mappedStudent?.admission_number ?? "",
+          mappedStudent?.student_name ?? "",
+          mappedStudent?.class_name ?? "",
+          mappedStudent?.section ?? "",
+          category,
+          primaryLedger,
+          paymentMethod,
+          netAmount,
+          direction,
+          txStatus,
+          v.sourceSystem ?? "tally",
+          v.createdByTally ?? "",
+          v.narration ?? "",
+          JSON.stringify(anomalyFlags),
+        ],
+      );
+
+      // Link payment into student_fee_payments idempotently if mapped student receipt
+      if (mappedStudent && direction === "credit" && status === "active" && Number(netAmount) > 0) {
+        await client.query(
+          `insert into student_fee_payments (
+            student_id, company_id, tally_voucher_id, external_ref,
+            payment_date, amount, payment_method, payment_type, source_system, status, notes
+          ) values ($1,$2,$3,$4,$5::date,$6,$7,$8,'tally','confirmed',$9)
+          on conflict (company_id, external_ref) do nothing`,
+          [
+            mappedStudent.student_id,
+            params.companyId,
+            voucherId,
+            `tally:${v.tallyGuid}`,
+            v.voucherDate,
+            netAmount,
+            paymentMethod,
+            category === "Admission Fee" ? "admission" : "regular",
+            v.narration ?? "",
+          ],
+        );
+      }
+
+      // Notify on large transactions or cancellations
+      if (Number(netAmount) >= largeThreshold && changeType === "created") {
+        await createNotification({
+          companyId: params.companyId,
+          recipientRole: "principal",
+          notificationType: "large_transaction",
+          severity: "warning",
+          title: `Large transaction synced (${v.voucherType})`,
+          message: `Voucher ${v.voucherNumber || v.tallyGuid.slice(0, 8)} of ₹${netAmount} recorded on ${v.voucherDate}.`,
+          linkHref: "/admin/dashboard/principal/today-transactions",
+          entityRef: voucherId,
+        });
+      }
+
+      await client.query("commit");
+    } catch (err) {
+      await client.query("rollback").catch(() => {});
+      failed += 1;
+      await query(
+        `insert into accounting_sync_errors (job_id, device_id, company_id, entity_type, entity_ref, error_code, error_message)
+         values ($1,$2,$3,'voucher',$4,'SYNC_VOUCHER_ERR',$5)`,
+        [
+          params.jobId ?? null,
+          params.deviceId,
+          params.companyId,
+          v.tallyGuid,
+          err instanceof Error ? err.message.slice(0, 500) : "Unknown voucher sync error",
+        ],
+      ).catch(() => {});
+    } finally {
+      client.release();
+    }
+  }
+
+  if (maxAlterId > 0) {
+    await query(
+      `insert into accounting_sync_checkpoints (company_id, device_id, stream_name, last_alter_id, updated_at)
+       values ($1, $2, 'vouchers', $3, now())
+       on conflict (company_id, stream_name) do update set
+         last_alter_id = greatest(accounting_sync_checkpoints.last_alter_id, excluded.last_alter_id),
+         device_id = excluded.device_id,
+         updated_at = now()`,
+      [params.companyId, params.deviceId, maxAlterId],
+    );
+  }
+
+  await query(
+    `update accounting_connector_devices set
+       total_synced_records = total_synced_records + $1,
+       last_successful_sync_at = now(),
+       status = case when is_paused then 'paused' when $2 > 0 then 'synchronization_failed' else 'connected' end,
+       failed_records = $2,
+       updated_at = now()
+     where id = $3`,
+    [inserted + updated, failed, params.deviceId],
+  );
+
+  await logAccountingAudit({
+    companyId: params.companyId,
+    actorId: params.deviceId,
+    actorName: "Tally Connector",
+    actorRole: "connector",
+    action: "vouchers.sync",
+    entityType: "accounting_vouchers",
+    correlationId: params.correlationId,
+    metadata: { inserted, updated, skipped, failed, maxAlterId },
+  });
+
+  if (inserted > 0 || updated > 0) {
+    await publishRealtimeEvent({
+      companyId: params.companyId,
+      eventType: "transactions_updated",
+      payload: { inserted, updated, skipped, failed, at: new Date().toISOString() },
+      dedupeKey: `tx:${params.companyId}:${params.correlationId}`,
+    });
+  }
+
+  return { inserted, updated, skipped, failed, maxAlterId };
+}

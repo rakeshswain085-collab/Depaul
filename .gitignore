@@ -14,3 +14,12 @@ dist/
 .env*
 
 /frontend/.local/leadership/
+
+# .NET Tally Connector build outputs & compiled installer binaries (distributed via GitHub Releases)
+connector/**/bin/
+connector/**/obj/
+connector/installer/publish/
+connector/installer/Output/
+frontend/public/downloads/School-Tally-Connector-Setup.exe
+frontend/public/downloads/School-Tally-Connector-Setup.exe.sha256
+

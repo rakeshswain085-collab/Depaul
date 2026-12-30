@@ -1,0 +1,27 @@
+{
+  "connectorVersion": "1.0.0-beta.1",
+  "releaseTag": "v1.0.0-beta.1",
+  "releaseDate": "2026-12-30",
+  "fileName": "School-Tally-Connector-Setup.exe",
+  "fileSizeBytes": 61239164,
+  "fileSizeMb": 58.4,
+  "sha256": "a31cf941d930b63365651c80205e9ec39fb3e6c5160fea5b0b661b9f6272ce2b",
+  "minSupportedVersion": "1.0.0-beta.1",
+  "supportedWindowsVersions": [
+    "Windows 10 (64-bit, 1809+)",
+    "Windows 11 (64-bit)",
+    "Windows Server 2019 / 2022 (64-bit)"
+  ],
+  "supportedTallyVersions": [
+    "Tally.ERP 9 (Release 6.x)",
+    "TallyPrime",
+    "TallyPrime Edit Log"
+  ],
+  "runtimeBundled": "Self-contained .NET 10 win-x64 (no .NET SDK or Visual Studio required)",
+  "digitalSignatureStatus": "unsigned",
+  "autoInstallAllowed": false,
+  "releaseNotes": "Initial beta release with Tally ERP 9 / TallyPrime / Edit Log compatibility adapters, DPAPI credential protection, SQLite WAL offline queue, Named Pipe IPC, single-instance Mutex, and multi-step Setup Wizard. Do NOT auto-install unsigned updates.",
+  "githubReleaseUrl": "https://github.com/rakeshswain085-collab/Depaul/releases/tag/v1.0.0-beta.1",
+  "downloadAssetUrl": "https://github.com/rakeshswain085-collab/Depaul/releases/download/v1.0.0-beta.1/School-Tally-Connector-Setup.exe",
+  "checksumAssetUrl": "https://github.com/rakeshswain085-collab/Depaul/releases/download/v1.0.0-beta.1/School-Tally-Connector-Setup.exe.sha256"
+}
