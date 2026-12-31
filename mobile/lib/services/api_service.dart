@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,9 @@ class ApiException implements Exception {
 class ApiService extends ChangeNotifier {
   static const String _prefBaseUrlKey = 'depaul_api_base_url';
   static const String _prefAdminCookieKey = 'depaul_admin_cookie';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
   static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String productionServerUrl =
       'https://frontend-taupe-mu-74.vercel.app';
@@ -71,7 +75,15 @@ class ApiService extends ChangeNotifier {
     if (prefs.containsKey(_prefBaseUrlKey)) {
       await prefs.remove(_prefBaseUrlKey);
     }
-    _adminCookie = prefs.getString(_prefAdminCookieKey) ?? '';
+    // Migrate any legacy plain-text session cookie into Android Keystore / iOS Keychain
+    final legacyCookie = prefs.getString(_prefAdminCookieKey);
+    if (legacyCookie != null && legacyCookie.isNotEmpty) {
+      await _secureStorage.write(key: _prefAdminCookieKey, value: legacyCookie);
+      await prefs.remove(_prefAdminCookieKey);
+      _adminCookie = legacyCookie;
+    } else {
+      _adminCookie = await _secureStorage.read(key: _prefAdminCookieKey) ?? '';
+    }
     _initialized = true;
     notifyListeners();
   }
@@ -428,13 +440,13 @@ class ApiService extends ChangeNotifier {
     }
 
     _adminCookie = 'depaul_admin_session=${match.group(1)}';
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefAdminCookieKey, _adminCookie);
+    await _secureStorage.write(key: _prefAdminCookieKey, value: _adminCookie);
     notifyListeners();
   }
 
   Future<void> adminLogout() async {
     _adminCookie = '';
+    await _secureStorage.delete(key: _prefAdminCookieKey);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefAdminCookieKey);
     notifyListeners();
