@@ -63,6 +63,16 @@ function getConnectionString() {
         "DATABASE_URL must include the postgres database and a password. URL-encode reserved characters in the password.",
       );
     }
+
+    // Automatically upgrade Supabase Session Pooler (port 5432, max 15 clients -> EMAXCONNSESSION)
+    // to Transaction Pooler (port 6543, built for serverless concurrency).
+    if (
+      connectionUrl.hostname.endsWith(".pooler.supabase.com") &&
+      (connectionUrl.port === "5432" || !connectionUrl.port)
+    ) {
+      connectionUrl.port = "6543";
+      return connectionUrl.toString();
+    }
   }
 
   return url;
@@ -73,9 +83,9 @@ export const db =
   new Pool({
     connectionString: getConnectionString(),
     ssl: { rejectUnauthorized: false },
-    max: 1,
+    max: 2,
     connectionTimeoutMillis: 15_000,
-    idleTimeoutMillis: 3_000,
+    idleTimeoutMillis: 2_000,
     keepAlive: true,
   });
 

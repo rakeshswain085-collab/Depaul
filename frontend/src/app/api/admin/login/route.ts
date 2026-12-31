@@ -142,6 +142,13 @@ export async function POST(request: Request) {
         { status: 503 },
       );
 
+    if (error instanceof Error && /EMAXCONNSESSION|max clients reached/i.test(error.message)) {
+      return NextResponse.json(
+        { error: "Database connection pool is busy. Please try again in a few seconds." },
+        { status: 503 },
+      );
+    }
+
     return NextResponse.json(
       { error: "Unable to sign in. Check the server configuration." },
       { status: 500 },
