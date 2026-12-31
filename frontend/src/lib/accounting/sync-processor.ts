@@ -7,6 +7,7 @@ import {
   logAccountingAudit,
   publishRealtimeEvent,
 } from "./auth";
+import { invalidateAccountingCaches } from "./queries";
 import { toDecimalString } from "./types";
 
 export type IncomingCompany = {
@@ -845,12 +846,15 @@ export async function syncVouchersBatch(params: {
   });
 
   if (inserted > 0 || updated > 0) {
-    await publishRealtimeEvent({
-      companyId: params.companyId,
-      eventType: "transactions_updated",
-      payload: { inserted, updated, skipped, failed, at: new Date().toISOString() },
-      dedupeKey: `tx:${params.companyId}:${params.correlationId}`,
-    });
+    await Promise.all([
+      invalidateAccountingCaches(),
+      publishRealtimeEvent({
+        companyId: params.companyId,
+        eventType: "transactions_updated",
+        payload: { inserted, updated, skipped, failed, at: new Date().toISOString() },
+        dedupeKey: `tx:${params.companyId}:${params.correlationId}`,
+      }),
+    ]);
   }
 
   return { inserted, updated, skipped, failed, maxAlterId };

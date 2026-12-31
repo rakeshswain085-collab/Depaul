@@ -1,17 +1,15 @@
 import "server-only";
 
 import { query } from "@/lib/database";
+import { cacheDel, cacheGet, cacheSet, cacheWrap } from "@/lib/redis";
 import { getBusinessDate, toDecimalString, type ConnectorStatus, type DashboardDataState, type DashboardSummary, type FinancialYearOption } from "./types";
 
-type TtlEntry<T> = { value: T; expiresAt: number };
-
-declare global {
-  // eslint-disable-next-line no-var
-  var __depaulAccSettingsCache: TtlEntry<Awaited<ReturnType<typeof fetchAccountingSettings>>> | undefined;
-  // eslint-disable-next-line no-var
-  var __depaulAccSummaryCache: Map<string, TtlEntry<DashboardSummary>> | undefined;
-  // eslint-disable-next-line no-var
-  var __depaulAccAnalyticsCache: TtlEntry<unknown> | undefined;
+export async function invalidateAccountingCaches(): Promise<void> {
+  await cacheDel([
+    "acc:settings",
+    "acc:summary:all:all",
+    "acc:analytics",
+  ]);
 }
 
 async function fetchAccountingSettings() {
@@ -51,21 +49,16 @@ async function fetchAccountingSettings() {
 }
 
 export async function getAccountingSettings() {
-  const cached = globalThis.__depaulAccSettingsCache;
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
-  const value = await fetchAccountingSettings();
-  globalThis.__depaulAccSettingsCache = { value, expiresAt: Date.now() + 60_000 };
-  return value;
+  return cacheWrap("acc:settings", 120, fetchAccountingSettings);
 }
 
 export async function getDashboardSummary(
   companyId?: string | null,
   financialYearId?: string | null,
 ): Promise<DashboardSummary> {
-  const key = `${companyId || "all"}:${financialYearId || "all"}`;
-  const cache = (globalThis.__depaulAccSummaryCache ??= new Map());
-  const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const key = `acc:summary:${companyId || "all"}:${financialYearId || "all"}`;
+  const cached = await cacheGet<DashboardSummary>(key);
+  if (cached) return cached;
 
   const settings = await getAccountingSettings();
   const tz = settings.timezone || "Asia/Kolkata";
@@ -269,7 +262,7 @@ export async function getDashboardSummary(
     authVerified: Boolean(dev?.auth_verified),
     historicalFyRange: dev?.historical_fy_range ?? "",
   };
-  cache.set(key, { value: summary, expiresAt: Date.now() + 20_000 });
+  await cacheSet(key, summary, 30);
   return summary;
 }
 
@@ -364,18 +357,16 @@ export async function listTransactions(p: TransactionQueryParams) {
 }
 
 export async function getAnalyticsData() {
-  const cached = globalThis.__depaulAccAnalyticsCache;
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value as {
-      dailyTrends: { day: string; income: string; expense: string }[];
-      monthlyTrends: { month: string; income: string; expense: string }[];
-      paymentMethods: { method: string; total: string; count: number }[];
-      classWise: { class_name: string; collected: string; pending: string }[];
-      expenseCategories: { category: string; total: string }[];
-      budgets: { id: string; academic_year: string; category: string; budget_type: string; allocated_amount: string }[];
-      forecast: { isEstimate: boolean; method: string; projectedNextMonthIncome: string };
-    };
-  }
+  const cached = await cacheGet<{
+    dailyTrends: { day: string; income: string; expense: string }[];
+    monthlyTrends: { month: string; income: string; expense: string }[];
+    paymentMethods: { method: string; total: string; count: number }[];
+    classWise: { class_name: string; collected: string; pending: string }[];
+    expenseCategories: { category: string; total: string }[];
+    budgets: { id: string; academic_year: string; category: string; budget_type: string; allocated_amount: string }[];
+    forecast: { isEstimate: boolean; method: string; projectedNextMonthIncome: string };
+  }>("acc:analytics");
+  if (cached) return cached;
 
   const { rows: [a] } = await query<{
     daily_trends: { day: string; income: string; expense: string }[];
@@ -459,6 +450,6 @@ export async function getAnalyticsData() {
       projectedNextMonthIncome: forecastMonthlyIncome,
     },
   };
-  globalThis.__depaulAccAnalyticsCache = { value: result, expiresAt: Date.now() + 30_000 };
+  await cacheSet("acc:analytics", result, 60);
   return result;
 }
