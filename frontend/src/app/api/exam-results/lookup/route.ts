@@ -1,6 +1,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/database";
+import { acceptSource, trustedSource } from "@/lib/gateway";
+import { limit } from "@/lib/operations";
 import { isValidSchoolClass } from "@/lib/school-classes";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,16 @@ function isValidAcademicYear(value: string): boolean {
 
 export async function GET(request: NextRequest) {
   try {
+    const allowedSource = await acceptSource(request, "result_lookup").catch(() => true);
+    const sourceKey = trustedSource(request) || "unknown";
+    const withinLimit = await limit("result_lookup", sourceKey, 30, 60).catch(() => true);
+    if (!allowedSource || !withinLimit) {
+      return NextResponse.json(
+        { success: false, message: "Too many lookup attempts. Please wait a minute and try again." },
+        { status: 429 },
+      );
+    }
+
     const { searchParams } = new URL(request.url);
 
     const academicYear = (

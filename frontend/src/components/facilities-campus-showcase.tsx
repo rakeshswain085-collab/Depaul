@@ -86,7 +86,9 @@ function CampusShowcaseCard({ item }: { item: ShowcaseItem }) {
     if (photoCount < 2) return;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((index) => (index + 1) % photoCount);
+      if (document.visibilityState === "visible") {
+        setActiveIndex((index) => (index + 1) % photoCount);
+      }
     }, 5000);
 
     return () => window.clearInterval(timer);

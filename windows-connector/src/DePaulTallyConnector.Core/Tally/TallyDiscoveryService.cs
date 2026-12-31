@@ -30,6 +30,14 @@ public static class TallyDiscoveryService
             if (string.IsNullOrWhiteSpace(path)) return;
             var cleaned = path.Trim().Trim('"');
             if (!File.Exists(cleaned)) return;
+            // Never list our own connector executable as a Tally installation
+            var fileName = Path.GetFileName(cleaned);
+            if (fileName.Contains("Connector", StringComparison.OrdinalIgnoreCase) ||
+                fileName.Contains("DePaul", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(cleaned, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
             if (!seenPaths.Add(cleaned))
             {
                 if (running)

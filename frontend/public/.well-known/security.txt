@@ -1,0 +1,4 @@
+Contact: mailto:depaulschoolaska@gmail.com
+Expires: 2028-01-01T00:00:00.000Z
+Preferred-Languages: en
+Policy: Please report suspected security issues responsibly to the school administration. Do not access, modify, or delete student or financial records during testing.

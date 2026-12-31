@@ -27,3 +27,6 @@ windows-connector/installer/Output/
 frontend/public/downloads/School-Tally-Connector-Setup.exe
 frontend/public/downloads/School-Tally-Connector-Setup.exe.sha256
 
+# Local security audit report (never commit to public GitHub repo)
+AUDIT.md
+

@@ -63,6 +63,7 @@ export const UTILITY_LINKS = [
   { href: "/affiliation", label: "Affiliation" },
   { href: "/mandatory-disclosure", label: "Mandatory Disclosure" },
   { href: "/book-list", label: "Book List 2026-27" },
+  { href: "/privacy", label: "Privacy Policy & Terms" },
   { href: "/download", label: "Download App" },
 ] as const;
 

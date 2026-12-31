@@ -325,6 +325,9 @@ export function sanitizeCustomCss(raw: unknown): string {
   if (typeof raw !== "string") return "";
   return raw
     .replace(/<\s*\/?\s*(?:style|script)\b[^>]*>/gi, "")
+    .replace(/@import\b[^;]*;?/gi, "")
+    .replace(/expression\s*\(/gi, "")
+    .replace(/javascript\s*:/gi, "")
     .slice(0, 8000);
 }
 
