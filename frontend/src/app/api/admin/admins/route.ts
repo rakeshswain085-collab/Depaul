@@ -159,8 +159,15 @@ export async function POST(request: NextRequest) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const designation =
       typeof body.designation === "string" ? body.designation.trim() : "";
+    const rawRole = typeof body.role === "string" ? body.role.toLowerCase() : "";
     const role: AdminRole =
-      body.role === "superadmin" ? "superadmin" : "admin";
+      rawRole === "superadmin" ? "superadmin" : "admin";
+    const erpRole: string | null =
+      rawRole === "accountant" || designation.toLowerCase() === "accountant"
+        ? "Accountant"
+        : rawRole === "principal" || designation.toLowerCase() === "principal"
+          ? "Principal"
+          : null;
 
     if (!name || name.length > 100) {
       return errorResponse("Enter a valid teacher or admin name (max 100 chars).");
@@ -245,8 +252,8 @@ export async function POST(request: NextRequest) {
 
     const { rows } = await query<AdminRow>(
       `insert into admins
-        (name, email, login_id, designation, password_hash, role, permissions, is_active, must_change_password, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7::jsonb, true, $8, $9)
+        (name, email, login_id, designation, password_hash, role, erp_role, permissions, is_active, must_change_password, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, true, $9, $10)
        returning ${ADMIN_SELECT}`,
       [
         name,
@@ -255,6 +262,7 @@ export async function POST(request: NextRequest) {
         designation,
         passwordHash,
         role,
+        erpRole,
         JSON.stringify(permissions),
         mustChangePassword,
         auth.admin.id,
