@@ -9,9 +9,18 @@ export default async function AdminDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const admin = await getCurrentAdmin();
+  const admin = (await getCurrentAdmin()) ?? (await getCurrentAdmin(true));
 
   if (!admin) redirect("/admin/login");
+  if (
+    !admin.legacy &&
+    admin.erp_role &&
+    admin.erp_role !== "Accountant" &&
+    admin.erp_role !== "Principal" &&
+    admin.role !== "superadmin"
+  ) {
+    redirect("/operations");
+  }
   if (admin.mustChangePassword) redirect("/admin/change-password");
 
   async function signOutAction() {

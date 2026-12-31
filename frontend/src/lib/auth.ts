@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   hasAdminPermission,
+  normalizePermissions,
   ADMIN_PERMISSION_KEYS,
   type AdminPermissionKey,
 } from "@/lib/admin-permissions";
@@ -170,8 +171,11 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
       mfa: boolean;
       must_change_password: boolean;
       role: "admin" | "superadmin";
+      login_id: string | null;
+      designation: string | null;
+      stored_permissions: unknown;
     }>(
-      "select a.id,name,email,role,erp_role,grants,mfa,flags,coalesce((to_jsonb(a)->>'must_change_password')::boolean,false) must_change_password from admins a join erp_sessions s on s.actor=a.id cross join erp_control where a.id=$1 and s.id=$2 and revoked is null and expires>now() and is_active and not suspended and not exists(select from erp_staff where account=a.id and not active)",
+      "select a.id,name,email,role,erp_role,grants,mfa,flags,coalesce((to_jsonb(a)->>'must_change_password')::boolean,false) must_change_password, nullif(to_jsonb(a)->>'login_id','') login_id, coalesce(to_jsonb(a)->>'designation','') designation, coalesce(to_jsonb(a)->'permissions','[]'::jsonb) stored_permissions from admins a join erp_sessions s on s.actor=a.id cross join erp_control where a.id=$1 and s.id=$2 and revoked is null and expires>now() and is_active and not suspended and not exists(select from erp_staff where account=a.id and not active)",
       [payload.sub, payload.sid],
     );
     const admin = result.rows[0];
@@ -187,13 +191,25 @@ export async function getCurrentAdmin(workspace = false, allowPasswordChange = f
     )
       return null;
 
+    const normalizedStored = normalizePermissions(admin.stored_permissions);
+    const effectivePermissions =
+      admin.role === "superadmin"
+        ? sitePermissions("superadmin")
+        : normalizedStored.length > 0
+          ? normalizedStored
+          : admin.erp_role === "Accountant"
+            ? (["accountant"] as AdminPermissionKey[])
+            : admin.erp_role === "Principal"
+              ? (["principal"] as AdminPermissionKey[])
+              : sitePermissions(admin.role);
+
     const resolved = {
       ...admin,
       legacy: false,
-      loginId: admin.email,
-      designation: "",
+      loginId: admin.login_id || admin.email,
+      designation: admin.designation || "",
       mustChangePassword: admin.must_change_password,
-      permissions: sitePermissions(admin.role),
+      permissions: effectivePermissions,
       sid: payload.sid,
       name: admin.name,
       email: admin.email,
