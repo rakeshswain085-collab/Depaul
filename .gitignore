@@ -20,6 +20,10 @@ connector/**/bin/
 connector/**/obj/
 connector/installer/publish/
 connector/installer/Output/
+windows-connector/**/bin/
+windows-connector/**/obj/
+windows-connector/publish/
+windows-connector/installer/Output/
 frontend/public/downloads/School-Tally-Connector-Setup.exe
 frontend/public/downloads/School-Tally-Connector-Setup.exe.sha256
 

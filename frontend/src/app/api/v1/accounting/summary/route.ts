@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const companyId = req.nextUrl.searchParams.get("companyId");
-  const summary = await getDashboardSummary(companyId);
+  const financialYearId = req.nextUrl.searchParams.get("financialYearId");
+  const summary = await getDashboardSummary(companyId, financialYearId);
 
   return NextResponse.json(
     {

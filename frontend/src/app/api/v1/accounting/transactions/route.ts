@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
 
   const data = await listTransactions({
     companyId: sp.get("companyId") ?? undefined,
+    financialYearId: sp.get("financialYearId") ?? undefined,
     dateFrom,
     dateTo,
     search: sp.get("search") ?? undefined,

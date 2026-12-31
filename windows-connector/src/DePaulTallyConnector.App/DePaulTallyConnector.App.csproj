@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <Version>2.0.0</Version>
+    <AssemblyName>DePaulTallyConnector</AssemblyName>
+    <Company>De-Paul Senior Secondary School</Company>
+    <Product>De-Paul School TallyPrime Connector</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DePaulTallyConnector.Core\DePaulTallyConnector.Core.csproj" />
+  </ItemGroup>
+</Project>

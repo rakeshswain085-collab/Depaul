@@ -23,6 +23,21 @@ export type IncomingCompany = {
   financialYearEnd?: string | null;
 };
 
+export type IncomingFinancialYear = {
+  label: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  isCurrent?: boolean;
+  isHistorical?: boolean;
+};
+
+type LedgerCategoryMapping = {
+  ledger_name_pattern: string;
+  match_type: "exact" | "contains" | "prefix";
+  target_category: string;
+  priority: number;
+};
+
 export type IncomingGroup = {
   tallyGuid: string;
   tallyMasterId?: string;
@@ -125,11 +140,30 @@ function normalizePaymentMethod(raw?: string, entries?: IncomingVoucherEntry[]):
   return "Unknown";
 }
 
-function classifyTransactionCategory(voucherType: string, entries: IncomingVoucherEntry[], narration: string): string {
+function classifyTransactionCategory(
+  voucherType: string,
+  entries: IncomingVoucherEntry[],
+  narration: string,
+  customMappings: LedgerCategoryMapping[] = [],
+): string {
   const vt = voucherType.toLowerCase();
-  const text = `${narration} ${entries.map((e) => e.ledgerName).join(" ")}`.toLowerCase();
+  const ledgerNames = entries.map((e) => e.ledgerName.toLowerCase().trim());
+  const text = `${narration} ${ledgerNames.join(" ")}`.toLowerCase();
   if (vt.includes("contra")) return "Contra";
   if (vt.includes("journal")) return "Journal";
+
+  // Check configurable ledger category mappings first (ordered by priority)
+  for (const m of customMappings) {
+    const pattern = m.ledger_name_pattern.toLowerCase().trim();
+    if (!pattern) continue;
+    const matched = ledgerNames.some((ln) => {
+      if (m.match_type === "exact") return ln === pattern;
+      if (m.match_type === "prefix") return ln.startsWith(pattern);
+      return ln.includes(pattern);
+    });
+    if (matched) return m.target_category;
+  }
+
   if (text.includes("refund") || vt.includes("credit note")) return "Refund";
   if (text.includes("salary") || text.includes("payroll") || text.includes("wages")) return "Salary";
   if (vt.includes("payment") || vt.includes("purchase")) return "Expenditure";
@@ -144,6 +178,30 @@ function classifyTransactionCategory(voucherType: string, entries: IncomingVouch
   if (text.includes("hostel")) return "Hostel Fee";
   if (text.includes("fee")) return "Other Fee";
   return vt.includes("receipt") || vt.includes("sales") ? "Other Income" : "Journal";
+}
+
+export async function upsertFinancialYears(
+  companyId: string,
+  years: IncomingFinancialYear[],
+): Promise<number> {
+  let count = 0;
+  for (const fy of years) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fy.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(fy.endDate)) {
+      continue;
+    }
+    const label = fy.label.trim().slice(0, 40) || `FY ${fy.startDate.slice(0, 4)}-${fy.endDate.slice(2, 4)}`;
+    await query(
+      `insert into accounting_financial_years (company_id, label, start_date, end_date, is_current)
+       values ($1, $2, $3::date, $4::date, $5)
+       on conflict (company_id, start_date, end_date) do update set
+         label = excluded.label,
+         is_current = excluded.is_current,
+         updated_at = now()`,
+      [companyId, label, fy.startDate, fy.endDate, Boolean(fy.isCurrent)],
+    );
+    count += 1;
+  }
+  return count;
 }
 
 export async function upsertCompany(
@@ -366,6 +424,16 @@ export async function syncVouchersBatch(params: {
   }>(`select large_transaction_threshold, duplicate_detection_window_minutes from accounting_settings where id='default'`);
   const largeThreshold = Number(settingsRes.rows[0]?.large_transaction_threshold ?? 25000);
 
+  // Load configurable ledger-to-category mappings (gracefully falls back if migration 015 not applied)
+  const customMappingsRes = await query<LedgerCategoryMapping>(
+    `select ledger_name_pattern, match_type, target_category, priority
+     from accounting_ledger_category_mappings
+     where is_active and (company_id is null or company_id = $1)
+     order by case when company_id = $1 then 0 else 1 end, priority asc`,
+    [params.companyId],
+  ).catch(() => ({ rows: [] as LedgerCategoryMapping[] }));
+  const customMappings = customMappingsRes.rows;
+
   for (const v of params.vouchers) {
     const client = await db.connect();
     try {
@@ -583,7 +651,7 @@ export async function syncVouchersBatch(params: {
       }
 
       // Upsert normalized transaction record (never delete on cancel!)
-      const category = classifyTransactionCategory(v.voucherType, entries, v.narration ?? "");
+      const category = classifyTransactionCategory(v.voucherType, entries, v.narration ?? "", customMappings);
       const direction: "debit" | "credit" =
         ["Expenditure", "Salary", "Refund"].includes(category) ? "debit" : "credit";
 

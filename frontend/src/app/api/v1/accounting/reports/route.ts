@@ -7,9 +7,13 @@ import { REPORT_TYPES } from "@/lib/accounting/types";
 
 export const dynamic = "force-dynamic";
 
-async function buildReportData(reportType: string, dateFrom?: string, dateTo?: string) {
+async function buildReportData(reportType: string, dateFrom?: string, dateTo?: string, financialYearId?: string) {
   const args: unknown[] = [];
   const dateWhere: string[] = ["status not in ('cancelled','deleted_in_tally')"];
+  if (financialYearId) {
+    args.push(financialYearId);
+    dateWhere.push(`financial_year_id = $${args.length}`);
+  }
   if (dateFrom) {
     args.push(dateFrom);
     dateWhere.push(`transaction_date >= $${args.length}::date`);
@@ -160,10 +164,11 @@ export async function GET(req: NextRequest) {
   const reportType = sp.get("type") ?? "daily_collection";
   const dateFrom = sp.get("dateFrom") ?? undefined;
   const dateTo = sp.get("dateTo") ?? undefined;
+  const financialYearId = sp.get("financialYearId") ?? undefined;
   const reportMeta = REPORT_TYPES.find((r) => r.key === reportType);
   const title = reportMeta?.label ?? "Financial Report";
 
-  const { columns, rows } = await buildReportData(reportType, dateFrom, dateTo);
+  const { columns, rows } = await buildReportData(reportType, dateFrom, dateTo, financialYearId);
   const settings = await getAccountingSettings();
 
   if (format === "json") {

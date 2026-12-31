@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   // 1. Prefer locally staged binary if available
   const candidatePaths = [
     resolve(process.cwd(), "public/downloads/School-Tally-Connector-Setup.exe"),
+    resolve(process.cwd(), "../windows-connector/installer/Output/School-Tally-Connector-Setup.exe"),
     resolve(process.cwd(), "../connector/installer/Output/School-Tally-Connector-Setup.exe"),
   ];
   const filePath = candidatePaths.find((p) => existsSync(p));

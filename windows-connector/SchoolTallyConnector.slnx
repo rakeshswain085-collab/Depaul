@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DePaulTallyConnector.Core/DePaulTallyConnector.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DePaulTallyConnector.Tests/DePaulTallyConnector.Tests.csproj" />
+  </Folder>
+</Solution>

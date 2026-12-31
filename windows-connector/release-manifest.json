@@ -1,0 +1,20 @@
+﻿{
+    "connectorVersion":  "2.0.0",
+    "releaseDate":  "2026-12-31T12:12:53Z",
+    "fileName":  "School-Tally-Connector-Setup.exe",
+    "fileSizeBytes":  54448246,
+    "sha256":  "e53a9ee4548944331dda9b50d17c7890be8f84704b34a17532e7661055271c2e",
+    "minSupportedVersion":  "2.0.0",
+    "supportedWindowsVersions":  [
+                                     "Windows 10 (64-bit)",
+                                     "Windows 11 (64-bit)"
+                                 ],
+    "supportedTallyVersions":  [
+                                   "Tally.ERP 9",
+                                   "TallyPrime",
+                                   "TallyPrime Edit Log"
+                               ],
+    "digitalSignatureStatus":  "unsigned",
+    "autoInstallAllowed":  false,
+    "releaseNotes":  "De-Paul School TallyPrime Connector v2.0.0 (WPF MVVM, depaul-tally:// custom URI launch, dynamic multi-FY historical sync, 30s incremental sync, DPAPI-encrypted SQLite offline queue, SHA-256 update verification)."
+}

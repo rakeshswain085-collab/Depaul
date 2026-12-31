@@ -117,12 +117,14 @@ export async function POST(request: Request) {
         admin.must_change_password
           ? "/admin/staff-password"
           : admin.erp_role === "Accountant"
-            ? "/operations?m=accounts"
-            : admin.erp_role === "Admission Officer"
-              ? "/operations?m=enquiries"
-              : admin.erp_role || admin.flags.length
-                ? "/operations"
-                : "/admin/dashboard",
+            ? "/admin/dashboard/accountant"
+            : admin.erp_role === "Principal"
+              ? "/admin/dashboard/principal"
+              : admin.erp_role === "Admission Officer"
+                ? "/operations?m=enquiries"
+                : admin.erp_role || admin.flags.length
+                  ? "/operations"
+                  : "/admin/dashboard",
     });
   } catch (error) {
     const code =

@@ -10,7 +10,9 @@ import {
   syncGroupsAndLedgers,
   syncVouchersBatch,
   upsertCompany,
+  upsertFinancialYears,
   type IncomingCompany,
+  type IncomingFinancialYear,
   type IncomingGroup,
   type IncomingLedger,
   type IncomingVoucher,
@@ -46,6 +48,10 @@ export async function POST(req: NextRequest) {
   let body: {
     jobType?: string;
     company?: IncomingCompany;
+    financialYears?: IncomingFinancialYear[];
+    historicalFyRange?: string;
+    authVerified?: boolean;
+    authVerificationNote?: string;
     groups?: IncomingGroup[];
     ledgers?: IncomingLedger[];
     vouchers?: IncomingVoucher[];
@@ -82,6 +88,30 @@ export async function POST(req: NextRequest) {
 
     if (!companyId) {
       throw new Error("Company information must be synchronized before groups, ledgers, or vouchers.");
+    }
+
+    const financialYearsSynced =
+      (body.financialYears?.length ?? 0) > 0
+        ? await upsertFinancialYears(companyId, body.financialYears!)
+        : 0;
+
+    if (body.historicalFyRange || typeof body.authVerified === "boolean") {
+      await query(
+        `update accounting_connector_devices set
+           historical_fy_range = coalesce(nullif($1,''), historical_fy_range),
+           auth_verified = coalesce($2, auth_verified),
+           auth_verification_note = coalesce(nullif($3,''), auth_verification_note),
+           last_historical_sync_at = case when $4 then now() else last_historical_sync_at end,
+           updated_at = now()
+         where id = $5`,
+        [
+          (body.historicalFyRange ?? "").slice(0, 80),
+          typeof body.authVerified === "boolean" ? body.authVerified : null,
+          (body.authVerificationNote ?? "").slice(0, 300),
+          jobType === "full_sync",
+          auth.connector.deviceId,
+        ],
+      ).catch(() => {});
     }
 
     const masterStats =
@@ -147,6 +177,7 @@ export async function POST(req: NextRequest) {
       success: true,
       jobId,
       companyId,
+      financialYearsSynced,
       masterStats,
       voucherStats,
       status: jobStatus,

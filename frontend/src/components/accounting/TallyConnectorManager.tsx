@@ -230,6 +230,23 @@ export function TallyConnectorManager() {
               <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
                 Expires at {formatDateTimeIN(activationCode.expiresAt)}
               </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = `depaul-tally://activate?server=${encodeURIComponent(window.location.origin)}`;
+                  }}
+                  className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:bg-amber-400 dark:text-slate-950"
+                >
+                  Launch Tally Connector App
+                </button>
+                <a
+                  href="/api/v1/accounting/connector/download"
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  Download Installer (.exe)
+                </a>
+              </div>
             </div>
           )}
         </div>
@@ -237,14 +254,14 @@ export function TallyConnectorManager() {
         {/* Installation Guide */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            Installation &amp; Tally Port 9000 Guide
+            Installation &amp; TallyPrime Privacy Guide
           </h3>
           <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs text-slate-600 dark:text-slate-300">
-            <li>Open Tally ERP 9 / TallyPrime and load the school company.</li>
-            <li>Enable XML/ODBC Server: <strong>F1 (Help) → Settings → Connectivity → Client/Server Configuration → Port 9000</strong> (TallyPrime) or <strong>F12 → Advanced Configuration → Enable ODBC Server</strong> (Tally ERP 9).</li>
-            <li>Download and run <strong>School-Tally-Connector-Setup.exe</strong> on the Windows PC.</li>
-            <li>In the System Tray setup wizard, verify Port 9000, click <strong>Test Connection</strong>, select the school company, and enter the activation code.</li>
-            <li>The Windows background service automatically starts on boot and syncs every 30 seconds with encrypted SQLite offline queueing.</li>
+            <li>Download and run <strong>School-Tally-Connector-Setup.exe</strong> once on the Windows 10/11 PC.</li>
+            <li>Click <strong>Generate Activation Code</strong>, then click <strong>Launch Tally Connector App</strong> (or open from Start Menu / Tray).</li>
+            <li>Paste the single-use 15-minute code inside the connector to authorize the Windows computer.</li>
+            <li>Click <strong>Open TallyPrime / ERP</strong> inside the connector and enter your TallyPrime username &amp; password <strong>directly inside TallyPrime</strong> (never on this website).</li>
+            <li>Ensure local XML/HTTP server is enabled on port 9000: <strong>F1 → Settings → Connectivity → Client/Server Configuration</strong>. Port 9000 is never exposed to the internet.</li>
           </ol>
         </div>
       </div>

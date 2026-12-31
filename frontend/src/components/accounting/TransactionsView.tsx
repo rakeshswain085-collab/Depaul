@@ -53,6 +53,18 @@ export function TransactionsView({
   const [voucherType, setVoucherType] = useState(fixedVoucherType ?? "");
   const [status, setStatus] = useState("");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [financialYearId, setFinancialYearId] = useState("");
+  const [financialYears, setFinancialYears] = useState<{ id: string; label: string; is_current: boolean }[]>([]);
+
+  useEffect(() => {
+    if (scope !== "all") return;
+    fetch("/api/v1/accounting/financial-years")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.financialYears) setFinancialYears(d.financialYears);
+      })
+      .catch(() => {});
+  }, [scope]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,6 +76,7 @@ export function TransactionsView({
         sortDir,
       });
       if (search.trim()) sp.set("search", search.trim());
+      if (financialYearId) sp.set("financialYearId", financialYearId);
       if (dateFrom) sp.set("dateFrom", dateFrom);
       if (dateTo) sp.set("dateTo", dateTo);
       if (paymentMethod) sp.set("paymentMethod", paymentMethod);
@@ -83,7 +96,7 @@ export function TransactionsView({
     } finally {
       setLoading(false);
     }
-  }, [scope, page, sortDir, search, dateFrom, dateTo, paymentMethod, voucherType, fixedCategory, fixedDirection, status]);
+  }, [scope, page, sortDir, search, financialYearId, dateFrom, dateTo, paymentMethod, voucherType, fixedCategory, fixedDirection, status]);
 
   useEffect(() => {
     void load();
@@ -97,6 +110,7 @@ export function TransactionsView({
 
   const exportUrl = (fmt: "pdf" | "xlsx" | "csv") => {
     const sp = new URLSearchParams({ type: reportType, format: fmt });
+    if (financialYearId) sp.set("financialYearId", financialYearId);
     if (dateFrom) sp.set("dateFrom", dateFrom);
     if (dateTo) sp.set("dateTo", dateTo);
     return `/api/v1/accounting/reports?${sp.toString()}`;
@@ -153,6 +167,22 @@ export function TransactionsView({
         />
         {scope === "all" && (
           <>
+            <select
+              aria-label="Financial Year"
+              value={financialYearId}
+              onChange={(e) => {
+                setPage(1);
+                setFinancialYearId(e.target.value);
+              }}
+              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            >
+              <option value="">All Financial Years</option>
+              {financialYears.map((fy) => (
+                <option key={fy.id} value={fy.id}>
+                  {fy.label}{fy.is_current ? " (Current)" : ""}
+                </option>
+              ))}
+            </select>
             <input
               type="date"
               value={dateFrom}

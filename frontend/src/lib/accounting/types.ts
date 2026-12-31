@@ -201,10 +201,24 @@ export const CONNECTOR_STATUS_META: Record<
   },
 };
 
+export type FinancialYearOption = {
+  id: string;
+  companyId: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  isCurrent: boolean;
+  voucherCount: number;
+};
+
+export type DashboardDataState = "live" | "stale" | "incomplete" | "disconnected" | "empty";
+
 export type DashboardSummary = {
   businessDate: string;
   timezone: string;
   todayTotalTransactions: number;
+  todayReceiptsTotal: string;
+  todayPaymentsTotal: string;
   todayFeeCollection: string;
   todayNewAdmissions: number;
   todayAdmissionFeeCollection: string;
@@ -219,13 +233,22 @@ export type DashboardSummary = {
   totalBankBalance: string;
   monthlyIncome: string;
   monthlyExpenditure: string;
+  annualIncome: string;
+  annualExpenditure: string;
   pendingApprovals: number;
   tallyStatus: ConnectorStatus;
   lastSuccessfulSyncAt: string | null;
+  activeCompanyId: string | null;
   activeCompanyName: string | null;
+  financialYearId: string | null;
+  financialYearLabel: string | null;
+  availableFinancialYears: FinancialYearOption[];
   pendingSyncRecords: number;
   failedSyncRecords: number;
   isDataStale: boolean;
+  dataState: DashboardDataState;
+  authVerified: boolean;
+  historicalFyRange: string;
 };
 
 export type AccountingNavItem = {

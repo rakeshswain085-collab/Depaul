@@ -1,7 +1,7 @@
 import "server-only";
 
 import { query } from "@/lib/database";
-import { getBusinessDate, toDecimalString, type ConnectorStatus, type DashboardSummary } from "./types";
+import { getBusinessDate, toDecimalString, type ConnectorStatus, type DashboardDataState, type DashboardSummary, type FinancialYearOption } from "./types";
 
 type TtlEntry<T> = { value: T; expiresAt: number };
 
@@ -58,8 +58,11 @@ export async function getAccountingSettings() {
   return value;
 }
 
-export async function getDashboardSummary(companyId?: string | null): Promise<DashboardSummary> {
-  const key = companyId || "all";
+export async function getDashboardSummary(
+  companyId?: string | null,
+  financialYearId?: string | null,
+): Promise<DashboardSummary> {
+  const key = `${companyId || "all"}:${financialYearId || "all"}`;
   const cache = (globalThis.__depaulAccSummaryCache ??= new Map());
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
@@ -68,15 +71,28 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
   const tz = settings.timezone || "Asia/Kolkata";
   const businessDate = getBusinessDate(tz);
   const monthStart = `${businessDate.slice(0, 7)}-01`;
+  const curMonth = Number(businessDate.slice(5, 7));
+  const fyStartYear = curMonth >= 4 ? Number(businessDate.slice(0, 4)) : Number(businessDate.slice(0, 4)) - 1;
+  const defaultFyStart = `${fyStartYear}-04-01`;
 
+  const txParams: unknown[] = [businessDate, monthStart, defaultFyStart];
+  const txFilters: string[] = [];
+  if (companyId) {
+    txParams.push(companyId);
+    txFilters.push(`and company_id = $${txParams.length}`);
+  }
+  if (financialYearId) {
+    txParams.push(financialYearId);
+    txFilters.push(`and financial_year_id = $${txParams.length}`);
+  }
   const companyFilter = companyId ? "and company_id = $1" : "";
-  const txParams = companyId ? [companyId, businessDate, monthStart] : [businessDate, monthStart];
-  const dateIdx = companyId ? "$2" : "$1";
-  const monthIdx = companyId ? "$3" : "$2";
 
-  const [txAgg, balAgg, feesAgg, admAgg, apprAgg, devAgg] = await Promise.all([
+  const [txAgg, balAgg, feesAgg, admAgg, apprAgg, devAgg, fyRes] = await Promise.all([
     query<{
+      total_tx_all: number;
       today_count: number;
+      today_receipts: string;
+      today_payments: string;
       today_fee_total: string;
       today_adm_fee: string;
       today_tuition: string;
@@ -87,21 +103,28 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
       today_refund: string;
       monthly_inc: string;
       monthly_exp: string;
+      annual_inc: string;
+      annual_exp: string;
     }>(
       `select
-         count(*) filter (where transaction_date = ${dateIdx}::date and status not in ('cancelled','deleted_in_tally'))::int as today_count,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category like '%Fee%'), 0)::text as today_fee_total,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category in ('Admission Fee','Registration Fee')), 0)::text as today_adm_fee,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Tuition Fee'), 0)::text as today_tuition,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Transport Fee'), 0)::text as today_transport,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Examination Fee'), 0)::text as today_exam,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Other Income'), 0)::text as today_other_inc,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as today_exp,
-         coalesce(sum(amount) filter (where transaction_date = ${dateIdx}::date and status not in ('cancelled','deleted_in_tally') and category = 'Refund'), 0)::text as today_refund,
-         coalesce(sum(amount) filter (where transaction_date >= ${monthIdx}::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as monthly_inc,
-         coalesce(sum(amount) filter (where transaction_date >= ${monthIdx}::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as monthly_exp
+         count(*) filter (where status not in ('cancelled','deleted_in_tally'))::int as total_tx_all,
+         count(*) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally'))::int as today_count,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as today_receipts,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as today_payments,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category like '%Fee%'), 0)::text as today_fee_total,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category in ('Admission Fee','Registration Fee')), 0)::text as today_adm_fee,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Tuition Fee'), 0)::text as today_tuition,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Transport Fee'), 0)::text as today_transport,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Examination Fee'), 0)::text as today_exam,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Other Income'), 0)::text as today_other_inc,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as today_exp,
+         coalesce(sum(amount) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally') and category = 'Refund'), 0)::text as today_refund,
+         coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as monthly_inc,
+         coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as monthly_exp,
+         coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as annual_inc,
+         coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as annual_exp
        from accounting_transactions
-       where 1=1 ${companyFilter}`,
+       where 1=1 ${txFilters.join(" ")}`,
       txParams,
     ),
     query<{ cash_balance: string; bank_balance: string }>(
@@ -131,25 +154,63 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
     ),
     query<{
       status: ConnectorStatus;
+      company_id: string | null;
       last_heartbeat_at: string | null;
       last_successful_sync_at: string | null;
       tally_company_name: string | null;
       pending_records: number;
       failed_records: number;
+      auth_verified: boolean;
+      historical_fy_range: string;
     }>(
-      `select status, last_heartbeat_at, last_successful_sync_at, tally_company_name, pending_records, failed_records
-       from accounting_connector_devices
+      `select status, company_id, last_heartbeat_at, last_successful_sync_at, tally_company_name,
+              pending_records, failed_records,
+              coalesce((to_jsonb(d)->>'auth_verified')::boolean, false) as auth_verified,
+              coalesce(to_jsonb(d)->>'historical_fy_range', '') as historical_fy_range
+       from accounting_connector_devices d
        where not is_revoked
        order by last_heartbeat_at desc nulls last, created_at desc
        limit 1`,
     ),
+    query<{
+      id: string;
+      company_id: string;
+      label: string;
+      start_date: string;
+      end_date: string;
+      is_current: boolean;
+      voucher_count: number;
+    }>(
+      `select fy.id, fy.company_id, fy.label, fy.start_date::text, fy.end_date::text, fy.is_current,
+              coalesce((
+                select count(*)::int from accounting_vouchers v
+                where v.financial_year_id = fy.id and v.status not in ('cancelled','deleted_in_tally')
+              ), 0) as voucher_count
+       from accounting_financial_years fy
+       where ($1::text is null or fy.company_id = $1::text)
+       order by fy.start_date desc`,
+      [companyId ?? null],
+    ).catch(() => ({ rows: [] })),
   ]);
 
   const tx = txAgg.rows[0];
   const bal = balAgg.rows[0];
   const dev = devAgg.rows[0];
 
-  // Never show "connected" unless heartbeat was received recently (< 2x sync interval + 60s grace)
+  const availableFinancialYears: FinancialYearOption[] = fyRes.rows.map((r) => ({
+    id: r.id,
+    companyId: r.company_id,
+    label: r.label,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    isCurrent: r.is_current,
+    voucherCount: r.voucher_count,
+  }));
+  const selectedFy = financialYearId
+    ? availableFinancialYears.find((y) => y.id === financialYearId) ?? null
+    : null;
+
+  // Never show "connected" unless heartbeat was received recently (< 3x sync interval, min 120s)
   const heartbeatAgeMs = dev?.last_heartbeat_at
     ? Date.now() - new Date(dev.last_heartbeat_at).getTime()
     : Number.POSITIVE_INFINITY;
@@ -164,6 +225,17 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
     !dev?.last_successful_sync_at ||
     Date.now() - new Date(dev.last_successful_sync_at).getTime() > staleThresholdMs;
 
+  const dataState: DashboardDataState =
+    !dev || derivedStatus === "disconnected"
+      ? (tx?.total_tx_all ?? 0) === 0 ? "disconnected" : "stale"
+      : (dev.pending_records > 0 || dev.failed_records > 0 || derivedStatus === "synchronizing")
+        ? "incomplete"
+        : isDataStale
+          ? "stale"
+          : (tx?.total_tx_all ?? 0) === 0
+            ? "empty"
+            : "live";
+
   const admFeeFromLedger = Number(tx?.today_adm_fee ?? 0);
   const admFeeFromTable = Number(admAgg.rows[0]?.today_adm_paid ?? 0);
 
@@ -171,6 +243,8 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
     businessDate,
     timezone: tz,
     todayTotalTransactions: tx?.today_count ?? 0,
+    todayReceiptsTotal: toDecimalString(tx?.today_receipts),
+    todayPaymentsTotal: toDecimalString(tx?.today_payments),
     todayFeeCollection: toDecimalString(tx?.today_fee_total),
     todayNewAdmissions: admAgg.rows[0]?.today_admissions ?? 0,
     todayAdmissionFeeCollection: toDecimalString(Math.max(admFeeFromLedger, admFeeFromTable)),
@@ -185,13 +259,22 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
     totalBankBalance: toDecimalString(bal?.bank_balance),
     monthlyIncome: toDecimalString(tx?.monthly_inc),
     monthlyExpenditure: toDecimalString(tx?.monthly_exp),
+    annualIncome: toDecimalString(tx?.annual_inc),
+    annualExpenditure: toDecimalString(tx?.annual_exp),
     pendingApprovals: apprAgg.rows[0]?.pending_approvals ?? 0,
     tallyStatus: derivedStatus,
     lastSuccessfulSyncAt: dev?.last_successful_sync_at ?? null,
+    activeCompanyId: dev?.company_id ?? null,
     activeCompanyName: dev?.tally_company_name || null,
+    financialYearId: selectedFy?.id ?? null,
+    financialYearLabel: selectedFy?.label ?? (financialYearId ? null : "All Financial Years"),
+    availableFinancialYears,
     pendingSyncRecords: dev?.pending_records ?? 0,
     failedSyncRecords: dev?.failed_records ?? 0,
     isDataStale,
+    dataState,
+    authVerified: Boolean(dev?.auth_verified),
+    historicalFyRange: dev?.historical_fy_range ?? "",
   };
   cache.set(key, { value: summary, expiresAt: Date.now() + 20_000 });
   return summary;
@@ -199,6 +282,7 @@ export async function getDashboardSummary(companyId?: string | null): Promise<Da
 
 export type TransactionQueryParams = {
   companyId?: string;
+  financialYearId?: string;
   dateFrom?: string;
   dateTo?: string;
   search?: string;
@@ -227,6 +311,7 @@ export async function listTransactions(p: TransactionQueryParams) {
   };
 
   if (p.companyId) add("company_id = ?", p.companyId);
+  if (p.financialYearId) add("financial_year_id = ?", p.financialYearId);
   if (p.dateFrom) add("transaction_date >= ?::date", p.dateFrom);
   if (p.dateTo) add("transaction_date <= ?::date", p.dateTo);
   if (p.className) add("class_name = ?", p.className);
