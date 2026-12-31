@@ -49,12 +49,12 @@ export default function NoticesPage() {
       void loadNotices();
     }, 0);
 
-    // Automatically refresh notices every 30 seconds.
+    // Low-data refresh: every 2 minutes when tab is visible.
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void loadNotices();
       }
-    }, 30_000);
+    }, 120_000);
 
     // Refresh when the visitor returns to this tab.
     const handleVisibilityChange = () => {

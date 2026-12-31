@@ -53,7 +53,7 @@ export default async function AdminDashboardLayout({
       extraLinks={[
         ...(!admin.legacy
           ? Object.entries(modules)
-              .filter(([k]) => can(admin, k))
+              .filter(([k]) => !["admins", "security", "accounts"].includes(k) && can(admin, k))
               .map(([k, title]) => ({
                 title:
                   k === "settings"

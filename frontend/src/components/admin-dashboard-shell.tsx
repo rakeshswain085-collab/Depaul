@@ -108,7 +108,12 @@ export function AdminDashboardShell({
             Overview
           </Link>
 
-          {[...visibleModules, ...extraLinks].map((section) => {
+          {[
+            ...visibleModules.filter(
+              (m) => m.key !== "accountant" && m.key !== "principal" && m.key !== "accounting",
+            ),
+            ...extraLinks,
+          ].map((section) => {
             const active =
               activePathname === section.href ||
               activePathname.startsWith(`${section.href}/`);
