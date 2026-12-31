@@ -7,10 +7,14 @@ import {
   logAccountingAudit,
   resolveAccountingActor,
 } from "@/lib/accounting/auth";
+import { enforceRateLimit } from "@/lib/server-api-guard";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const limited = await enforceRateLimit(req, "connector_download", 10, 600);
+  if (limited) return limited;
+
   const correlationId = createCorrelationId(req);
   const ip = getClientIp(req);
   const actor = await resolveAccountingActor(true).catch(() => null);

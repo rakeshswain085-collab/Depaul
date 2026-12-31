@@ -157,3 +157,64 @@ export async function pingRedis(): Promise<{
     ok: pong === "PONG",
   };
 }
+
+type CounterEntry = { count: number; resetAt: number };
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __depaulRateLimitMem: Map<string, CounterEntry> | undefined;
+}
+
+/**
+ * Distributed fixed-window rate limiter using Upstash Redis REST (zero DB load!).
+ * Automatically falls back to a bounded in-memory counter when Redis is not configured.
+ * Returns { allowed, remaining, retryAfterSeconds }.
+ */
+export async function rateLimit(
+  namespace: string,
+  identifier: string,
+  maxRequests: number,
+  windowSeconds: number,
+): Promise<{ allowed: boolean; remaining: number; retryAfterSeconds: number }> {
+  const safeId = (identifier || "unknown").trim().slice(0, 120);
+  const windowSec = Math.max(1, Math.floor(windowSeconds));
+  const limit = Math.max(1, Math.floor(maxRequests));
+  const key = `rl:${namespace}:${safeId}`;
+
+  if (isRedisConfigured()) {
+    const count = await redisCommand<number>(["INCR", key]);
+    if (typeof count === "number") {
+      if (count === 1) {
+        await redisCommand(["EXPIRE", key, windowSec]);
+      }
+      return {
+        allowed: count <= limit,
+        remaining: Math.max(0, limit - count),
+        retryAfterSeconds: count <= limit ? 0 : windowSec,
+      };
+    }
+  }
+
+  // In-memory fallback (fail-open if Redis unreachable)
+  const store = (globalThis.__depaulRateLimitMem ??= new Map());
+  const now = Date.now();
+  if (store.size > 1000) {
+    for (const [k, v] of store.entries()) {
+      if (v.resetAt <= now) store.delete(k);
+    }
+    if (store.size > 1000) store.clear();
+  }
+
+  const existing = store.get(key);
+  if (!existing || existing.resetAt <= now) {
+    store.set(key, { count: 1, resetAt: now + windowSec * 1000 });
+    return { allowed: true, remaining: limit - 1, retryAfterSeconds: 0 };
+  }
+  existing.count += 1;
+  const retryAfterSeconds = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
+  return {
+    allowed: existing.count <= limit,
+    remaining: Math.max(0, limit - existing.count),
+    retryAfterSeconds: existing.count <= limit ? 0 : retryAfterSeconds,
+  };
+}

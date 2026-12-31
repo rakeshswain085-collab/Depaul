@@ -9,6 +9,8 @@ import {
 import { getAccountingSettings } from "@/lib/accounting/queries";
 import type { ConnectorStatus } from "@/lib/accounting/types";
 
+import { enforceRateLimit } from "@/lib/server-api-guard";
+
 export const dynamic = "force-dynamic";
 
 const ALLOWED_STATUSES: ConnectorStatus[] = [
@@ -26,6 +28,9 @@ const ALLOWED_STATUSES: ConnectorStatus[] = [
 export async function POST(req: NextRequest) {
   const auth = await requireConnectorAuth(req);
   if (!auth.ok) return auth.response;
+
+  const limited = await enforceRateLimit(req, "connector_heartbeat", 120, 60, auth.connector.deviceId);
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {

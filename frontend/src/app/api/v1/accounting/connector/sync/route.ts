@@ -18,6 +18,8 @@ import {
   type IncomingVoucher,
 } from "@/lib/accounting/sync-processor";
 
+import { enforceRateLimit } from "@/lib/server-api-guard";
+
 export const dynamic = "force-dynamic";
 
 const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10 MB batch limit
@@ -25,6 +27,9 @@ const MAX_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10 MB batch limit
 export async function POST(req: NextRequest) {
   const auth = await requireConnectorAuth(req);
   if (!auth.ok) return auth.response;
+
+  const limited = await enforceRateLimit(req, "connector_sync", 60, 60, auth.connector.deviceId);
+  if (limited) return limited;
 
   const contentLength = Number(req.headers.get("content-length") ?? "0");
   if (contentLength > MAX_PAYLOAD_BYTES) {

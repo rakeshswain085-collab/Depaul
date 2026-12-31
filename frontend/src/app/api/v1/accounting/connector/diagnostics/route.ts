@@ -6,6 +6,8 @@ import {
   sanitizeForLog,
 } from "@/lib/accounting/auth";
 
+import { enforceRateLimit } from "@/lib/server-api-guard";
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -28,6 +30,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireConnectorAuth(req);
   if (!auth.ok) return auth.response;
+
+  const limited = await enforceRateLimit(req, "connector_diagnostics", 10, 60, auth.connector.deviceId);
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {

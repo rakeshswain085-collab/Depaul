@@ -1,11 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAccountingSettings } from "@/lib/accounting/queries";
+import { enforceRateLimit } from "@/lib/server-api-guard";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = await enforceRateLimit(req, "connector_updates", 30, 60);
+  if (limited) return limited;
+
   const settings = await getAccountingSettings();
 
   let manifest: Record<string, unknown> | null = null;
