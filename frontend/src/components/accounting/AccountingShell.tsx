@@ -11,6 +11,7 @@ export function AccountingShell({
   userName,
   userRole,
   navItems,
+  signOutAction,
   children,
 }: {
   portalTitle: string;
@@ -18,8 +19,10 @@ export function AccountingShell({
   userName: string;
   userRole: AccountingRole;
   navItems: AccountingNavItem[];
+  signOutAction?: () => Promise<void>;
   children: ReactNode;
 }) {
+  const showAdminSwitchers = userRole === "Admin" || userRole === "Super Admin";
   const pathname = usePathname() || "";
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -165,32 +168,46 @@ export function AccountingShell({
       </nav>
 
       <div className="mt-4 space-y-1.5 border-t border-slate-800 pt-3 text-xs">
-        <div className="grid grid-cols-2 gap-1.5">
-          <Link
-            href="/admin/dashboard/accountant"
-            className="rounded-lg border border-slate-800 px-2 py-1.5 text-center text-[11px] font-medium text-slate-300 hover:bg-slate-800"
-          >
-            Accountant
-          </Link>
-          <Link
-            href="/admin/dashboard/principal"
-            className="rounded-lg border border-slate-800 px-2 py-1.5 text-center text-[11px] font-medium text-slate-300 hover:bg-slate-800"
-          >
-            Principal
-          </Link>
-        </div>
-        <Link
-          href="/admin/dashboard/accounting"
-          className="block rounded-lg border border-slate-800 px-2.5 py-1.5 text-center text-[11px] font-medium text-amber-300 hover:bg-slate-800"
-        >
-          Admin Financial Control
-        </Link>
-        <Link
-          href="/admin/dashboard"
-          className="block rounded-lg border border-slate-800 px-2.5 py-1.5 text-center text-[11px] text-slate-400 hover:bg-slate-800 hover:text-white"
-        >
-          ← Back to Admin Home
-        </Link>
+        {showAdminSwitchers && (
+          <>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Link
+                href="/admin/dashboard/accountant"
+                className="rounded-lg border border-slate-800 px-2 py-1.5 text-center text-[11px] font-medium text-slate-300 hover:bg-slate-800"
+              >
+                Accountant
+              </Link>
+              <Link
+                href="/admin/dashboard/principal"
+                className="rounded-lg border border-slate-800 px-2 py-1.5 text-center text-[11px] font-medium text-slate-300 hover:bg-slate-800"
+              >
+                Principal
+              </Link>
+            </div>
+            <Link
+              href="/admin/dashboard/accounting"
+              className="block rounded-lg border border-slate-800 px-2.5 py-1.5 text-center text-[11px] font-medium text-amber-300 hover:bg-slate-800"
+            >
+              Admin Financial Control
+            </Link>
+            <Link
+              href="/admin/dashboard"
+              className="block rounded-lg border border-slate-800 px-2.5 py-1.5 text-center text-[11px] text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              ← Back to Admin Home
+            </Link>
+          </>
+        )}
+        {signOutAction && (
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="w-full rounded-lg border border-slate-800 px-2.5 py-1.5 text-center text-[11px] font-semibold text-slate-300 hover:bg-slate-800 hover:text-white"
+            >
+              Sign out
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

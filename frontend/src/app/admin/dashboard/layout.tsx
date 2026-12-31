@@ -29,6 +29,15 @@ export default async function AdminDashboardLayout({
     redirect("/admin/login");
   }
 
+  // Dedicated Accountant & Principal users open straight into their own full-screen portal (no outer Admin sidebar)
+  if (
+    !admin.legacy &&
+    admin.role !== "superadmin" &&
+    (admin.erp_role === "Accountant" || admin.erp_role === "Principal")
+  ) {
+    return <>{children}</>;
+  }
+
   return (
     <AdminDashboardShell
       admin={{
