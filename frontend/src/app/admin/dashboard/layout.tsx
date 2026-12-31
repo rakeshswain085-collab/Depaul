@@ -1,3 +1,4 @@
+import { can, modules } from "@/lib/operations";
 import { redirect } from "next/navigation";
 import { getCurrentAdmin, destroyAdminSession } from "@/lib/auth";
 import { AdminDashboardShell } from "@/components/admin-dashboard-shell";
@@ -49,7 +50,21 @@ export default async function AdminDashboardLayout({
         role: admin.role,
         permissions: admin.permissions,
       }}
-      extraLinks={[]}
+      extraLinks={[
+        ...(!admin.legacy
+          ? Object.entries(modules)
+              .filter(([k]) => can(admin, k))
+              .map(([k, title]) => ({
+                title:
+                  k === "settings"
+                    ? "Publishing History"
+                    : k === "enquiries"
+                      ? "Enquiry Follow-ups"
+                      : title,
+                href: "/operations?m=" + k,
+              }))
+          : []),
+      ]}
       signOutAction={signOutAction}
     >
       {children}
