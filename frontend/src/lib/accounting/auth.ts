@@ -46,6 +46,13 @@ export function getClientIp(req?: Request | NextRequest): string {
   return (req.headers.get("x-real-ip") ?? "").trim().slice(0, 80);
 }
 
+declare global {
+  // eslint-disable-next-line no-var
+  var __depaulAccountingActorCache:
+    | Map<string, { value: AccountingActor; expiresAt: number }>
+    | undefined;
+}
+
 export async function resolveAccountingActor(
   allowLegacy = true,
 ): Promise<AccountingActor | null> {
@@ -60,6 +67,13 @@ export async function resolveAccountingActor(
 }
 
 async function buildActor(admin: NonNullable<Awaited<ReturnType<typeof getCurrentAdmin>>>): Promise<AccountingActor> {
+  const cacheKey = `${admin.id}:${admin.sid}:${admin.role}:${admin.erp_role ?? ""}`;
+  const cache = (globalThis.__depaulAccountingActorCache ??= new Map());
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
   if (admin.role === "superadmin" || admin.role === "admin") {
     const up = await query<{
       accounting_role: AccountingRole;
@@ -92,7 +106,7 @@ async function buildActor(admin: NonNullable<Awaited<ReturnType<typeof getCurren
       if (admin.role !== "superadmin") base.delete(p);
     }
 
-    return {
+    const resolved: AccountingActor = {
       id: admin.id,
       name: admin.name,
       email: admin.email,
@@ -102,6 +116,9 @@ async function buildActor(admin: NonNullable<Awaited<ReturnType<typeof getCurren
       sid: admin.sid,
       legacy: admin.legacy,
     };
+    if (cache.size > 100) cache.clear();
+    cache.set(cacheKey, { value: resolved, expiresAt: Date.now() + 30_000 });
+    return resolved;
   }
 
   return {

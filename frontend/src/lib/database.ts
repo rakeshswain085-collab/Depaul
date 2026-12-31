@@ -75,7 +75,7 @@ export const db =
     ssl: { rejectUnauthorized: false },
     max: 1,
     connectionTimeoutMillis: 15_000,
-    idleTimeoutMillis: 5_000,
+    idleTimeoutMillis: 3_000,
     keepAlive: true,
   });
 

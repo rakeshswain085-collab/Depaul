@@ -9,7 +9,7 @@ export default async function AdminDashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const admin = (await getCurrentAdmin()) ?? (await getCurrentAdmin(true));
+  const admin = await getCurrentAdmin(true);
 
   if (!admin) redirect("/admin/login");
   if (

@@ -85,10 +85,8 @@ export async function getDashboardSummary(
     txParams.push(financialYearId);
     txFilters.push(`and financial_year_id = $${txParams.length}`);
   }
-  const companyFilter = companyId ? "and company_id = $1" : "";
-
-  const [txAgg, balAgg, feesAgg, admAgg, apprAgg, devAgg, fyRes] = await Promise.all([
-    query<{
+  const { rows: [agg] } = await query<{
+    tx: {
       total_tx_all: number;
       today_count: number;
       today_receipts: string;
@@ -105,54 +103,12 @@ export async function getDashboardSummary(
       monthly_exp: string;
       annual_inc: string;
       annual_exp: string;
-    }>(
-      `select
-         count(*) filter (where status not in ('cancelled','deleted_in_tally'))::int as total_tx_all,
-         count(*) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally'))::int as today_count,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as today_receipts,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as today_payments,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category like '%Fee%'), 0)::text as today_fee_total,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category in ('Admission Fee','Registration Fee')), 0)::text as today_adm_fee,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Tuition Fee'), 0)::text as today_tuition,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Transport Fee'), 0)::text as today_transport,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Examination Fee'), 0)::text as today_exam,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Other Income'), 0)::text as today_other_inc,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as today_exp,
-         coalesce(sum(amount) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally') and category = 'Refund'), 0)::text as today_refund,
-         coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as monthly_inc,
-         coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as monthly_exp,
-         coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text as annual_inc,
-         coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text as annual_exp
-       from accounting_transactions
-       where 1=1 ${txFilters.join(" ")}`,
-      txParams,
-    ),
-    query<{ cash_balance: string; bank_balance: string }>(
-      `select
-         coalesce(sum(closing_balance) filter (where ledger_type='cash' and not is_deleted_in_tally), 0)::text as cash_balance,
-         coalesce(sum(closing_balance) filter (where ledger_type='bank' and not is_deleted_in_tally), 0)::text as bank_balance
-       from accounting_ledgers
-       where 1=1 ${companyFilter}`,
-      companyId ? [companyId] : [],
-    ),
-    query<{ outstanding: string }>(
-      `select coalesce(sum(greatest(net_payable - paid_amount, 0)), 0)::text as outstanding
-       from student_fee_assessments
-       where status in ('pending','partial','overdue')`,
-    ),
-    query<{ today_admissions: number; today_adm_paid: string }>(
-      `select
-         count(*) filter (where admission_date = $1::date)::int as today_admissions,
-         coalesce(sum(total_paid) filter (where admission_date = $1::date), 0)::text as today_adm_paid
-       from admission_transactions`,
-      [businessDate],
-    ),
-    query<{ pending_approvals: number }>(
-      `select count(*)::int as pending_approvals
-       from accounting_approval_requests
-       where status in ('pending','under_review')`,
-    ),
-    query<{
+    };
+    bal: { cash_balance: string; bank_balance: string };
+    fees: { outstanding: string };
+    adm: { today_admissions: number; today_adm_paid: string };
+    appr: { pending_approvals: number };
+    dev: {
       status: ConnectorStatus;
       company_id: string | null;
       last_heartbeat_at: string | null;
@@ -162,17 +118,8 @@ export async function getDashboardSummary(
       failed_records: number;
       auth_verified: boolean;
       historical_fy_range: string;
-    }>(
-      `select status, company_id, last_heartbeat_at, last_successful_sync_at, tally_company_name,
-              pending_records, failed_records,
-              coalesce((to_jsonb(d)->>'auth_verified')::boolean, false) as auth_verified,
-              coalesce(to_jsonb(d)->>'historical_fy_range', '') as historical_fy_range
-       from accounting_connector_devices d
-       where not is_revoked
-       order by last_heartbeat_at desc nulls last, created_at desc
-       limit 1`,
-    ),
-    query<{
+    } | null;
+    fys: {
       id: string;
       company_id: string;
       label: string;
@@ -180,22 +127,68 @@ export async function getDashboardSummary(
       end_date: string;
       is_current: boolean;
       voucher_count: number;
-    }>(
-      `select fy.id, fy.company_id, fy.label, fy.start_date::text, fy.end_date::text, fy.is_current,
-              coalesce((
-                select count(*)::int from accounting_vouchers v
-                where v.financial_year_id = fy.id and v.status not in ('cancelled','deleted_in_tally')
-              ), 0) as voucher_count
-       from accounting_financial_years fy
-       where ($1::text is null or fy.company_id = $1::text)
-       order by fy.start_date desc`,
-      [companyId ?? null],
-    ).catch(() => ({ rows: [] })),
-  ]);
+    }[];
+  }>(
+    `select
+       (select jsonb_build_object(
+          'total_tx_all', count(*) filter (where status not in ('cancelled','deleted_in_tally'))::int,
+          'today_count', count(*) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally'))::int,
+          'today_receipts', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text,
+          'today_payments', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text,
+          'today_fee_total', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category like '%Fee%'), 0)::text,
+          'today_adm_fee', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category in ('Admission Fee','Registration Fee')), 0)::text,
+          'today_tuition', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Tuition Fee'), 0)::text,
+          'today_transport', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Transport Fee'), 0)::text,
+          'today_exam', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Examination Fee'), 0)::text,
+          'today_other_inc', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='credit' and status not in ('cancelled','deleted_in_tally') and category = 'Other Income'), 0)::text,
+          'today_exp', coalesce(sum(amount) filter (where transaction_date = $1::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text,
+          'today_refund', coalesce(sum(amount) filter (where transaction_date = $1::date and status not in ('cancelled','deleted_in_tally') and category = 'Refund'), 0)::text,
+          'monthly_inc', coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text,
+          'monthly_exp', coalesce(sum(amount) filter (where transaction_date >= $2::date and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text,
+          'annual_inc', coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='credit' and category <> 'Contra' and status not in ('cancelled','deleted_in_tally')), 0)::text,
+          'annual_exp', coalesce(sum(amount) filter (where ${financialYearId ? "true" : "transaction_date >= $3::date"} and direction='debit' and status not in ('cancelled','deleted_in_tally') and category in ('Expenditure','Salary')), 0)::text
+        ) from accounting_transactions where 1=1 ${txFilters.join(" ")}) as tx,
+       (select jsonb_build_object(
+          'cash_balance', coalesce(sum(closing_balance) filter (where ledger_type='cash' and not is_deleted_in_tally), 0)::text,
+          'bank_balance', coalesce(sum(closing_balance) filter (where ledger_type='bank' and not is_deleted_in_tally), 0)::text
+        ) from accounting_ledgers where 1=1 ${companyId ? `and company_id = $4` : ""}) as bal,
+       (select jsonb_build_object(
+          'outstanding', coalesce(sum(greatest(net_payable - paid_amount, 0)), 0)::text
+        ) from student_fee_assessments where status in ('pending','partial','overdue')) as fees,
+       (select jsonb_build_object(
+          'today_admissions', count(*) filter (where admission_date = $1::date)::int,
+          'today_adm_paid', coalesce(sum(total_paid) filter (where admission_date = $1::date), 0)::text
+        ) from admission_transactions) as adm,
+       (select jsonb_build_object(
+          'pending_approvals', count(*)::int
+        ) from accounting_approval_requests where status in ('pending','under_review')) as appr,
+       (select jsonb_build_object(
+          'status', status,
+          'company_id', company_id,
+          'last_heartbeat_at', last_heartbeat_at,
+          'last_successful_sync_at', last_successful_sync_at,
+          'tally_company_name', tally_company_name,
+          'pending_records', pending_records,
+          'failed_records', failed_records,
+          'auth_verified', coalesce((to_jsonb(d)->>'auth_verified')::boolean, false),
+          'historical_fy_range', coalesce(to_jsonb(d)->>'historical_fy_range', '')
+        ) from accounting_connector_devices d where not is_revoked order by last_heartbeat_at desc nulls last, created_at desc limit 1) as dev,
+       coalesce((select jsonb_agg(row_to_json(fy_row) order by fy_row.start_date desc) from (
+          select fy.id, fy.company_id, fy.label, fy.start_date::text, fy.end_date::text, fy.is_current,
+                 coalesce((select count(*)::int from accounting_vouchers v where v.financial_year_id = fy.id and v.status not in ('cancelled','deleted_in_tally')), 0) as voucher_count
+          from accounting_financial_years fy
+          where (${companyId ? `fy.company_id = $4` : "true"})
+       ) fy_row), '[]'::jsonb) as fys`,
+    txParams,
+  );
 
-  const tx = txAgg.rows[0];
-  const bal = balAgg.rows[0];
-  const dev = devAgg.rows[0];
+  const tx = agg?.tx;
+  const bal = agg?.bal;
+  const dev = agg?.dev ?? undefined;
+  const feesAgg = { rows: [agg?.fees] };
+  const admAgg = { rows: [agg?.adm] };
+  const apprAgg = { rows: [agg?.appr] };
+  const fyRes = { rows: agg?.fys ?? [] };
 
   const availableFinancialYears: FinancialYearOption[] = fyRes.rows.map((r) => ({
     id: r.id,
@@ -384,58 +377,66 @@ export async function getAnalyticsData() {
     };
   }
 
-  const [dailyTrends, monthlyTrends, paymentMethods, classWise, expenseCategories, budgets] =
-    await Promise.all([
-      query<{ day: string; income: string; expense: string }>(
-        `select transaction_date::text as day,
+  const { rows: [a] } = await query<{
+    daily_trends: { day: string; income: string; expense: string }[];
+    monthly_trends: { month: string; income: string; expense: string }[];
+    payment_methods: { method: string; total: string; count: number }[];
+    class_wise: { class_name: string; collected: string; pending: string }[];
+    expense_categories: { category: string; total: string }[];
+    budgets: { id: string; academic_year: string; category: string; budget_type: string; allocated_amount: string }[];
+  }>(
+    `select
+       coalesce((select jsonb_agg(r order by r.day asc) from (
+         select transaction_date::text as day,
                 coalesce(sum(amount) filter (where direction='credit'), 0)::text as income,
                 coalesce(sum(amount) filter (where direction='debit' and category in ('Expenditure','Salary')), 0)::text as expense
          from accounting_transactions
          where transaction_date >= current_date - interval '29 days'
            and status not in ('cancelled','deleted_in_tally')
          group by transaction_date
-         order by transaction_date asc`,
-      ),
-      query<{ month: string; income: string; expense: string }>(
-        `select to_char(date_trunc('month', transaction_date), 'YYYY-MM') as month,
+       ) r), '[]'::jsonb) as daily_trends,
+       coalesce((select jsonb_agg(r order by r.month asc) from (
+         select to_char(date_trunc('month', transaction_date), 'YYYY-MM') as month,
                 coalesce(sum(amount) filter (where direction='credit'), 0)::text as income,
                 coalesce(sum(amount) filter (where direction='debit' and category in ('Expenditure','Salary')), 0)::text as expense
          from accounting_transactions
          where transaction_date >= date_trunc('month', current_date) - interval '11 months'
            and status not in ('cancelled','deleted_in_tally')
          group by 1
-         order by 1 asc`,
-      ),
-      query<{ method: string; total: string; count: number }>(
-        `select payment_method as method, coalesce(sum(amount), 0)::text as total, count(*)::int as count
+       ) r), '[]'::jsonb) as monthly_trends,
+       coalesce((select jsonb_agg(r order by r.sort_amt desc) from (
+         select payment_method as method, coalesce(sum(amount), 0)::text as total, sum(amount) as sort_amt, count(*)::int as count
          from accounting_transactions
          where direction='credit' and status not in ('cancelled','deleted_in_tally')
          group by payment_method
-         order by sum(amount) desc`,
-      ),
-      query<{ class_name: string; collected: string; pending: string }>(
-        `select s.class_name,
+       ) r), '[]'::jsonb) as payment_methods,
+       coalesce((select jsonb_agg(r order by r.class_name asc) from (
+         select s.class_name,
                 coalesce(sum(a.paid_amount), 0)::text as collected,
                 coalesce(sum(greatest(a.net_payable - a.paid_amount, 0)), 0)::text as pending
          from student_fee_assessments a
          join students s on s.id = a.student_id
          where a.status <> 'cancelled'
          group by s.class_name
-         order by s.class_name asc`,
-      ),
-      query<{ category: string; total: string }>(
-        `select category, coalesce(sum(amount), 0)::text as total
+       ) r), '[]'::jsonb) as class_wise,
+       coalesce((select jsonb_agg(r order by r.sort_amt desc) from (
+         select category, coalesce(sum(amount), 0)::text as total, sum(amount) as sort_amt
          from accounting_transactions
          where direction='debit' and status not in ('cancelled','deleted_in_tally')
          group by category
-         order by sum(amount) desc`,
-      ),
-      query<{ id: string; academic_year: string; category: string; budget_type: string; allocated_amount: string }>(
-        `select id, academic_year, category, budget_type, allocated_amount::text
+       ) r), '[]'::jsonb) as expense_categories,
+       coalesce((select jsonb_agg(r order by r.academic_year desc, r.budget_type, r.category) from (
+         select id, academic_year, category, budget_type, allocated_amount::text
          from financial_budgets
-         order by academic_year desc, budget_type, category`,
-      ),
-    ]);
+       ) r), '[]'::jsonb) as budgets`,
+  );
+
+  const dailyTrends = { rows: a?.daily_trends ?? [] };
+  const monthlyTrends = { rows: a?.monthly_trends ?? [] };
+  const paymentMethods = { rows: a?.payment_methods ?? [] };
+  const classWise = { rows: a?.class_wise ?? [] };
+  const expenseCategories = { rows: a?.expense_categories ?? [] };
+  const budgets = { rows: a?.budgets ?? [] };
 
   // Simple transparent linear moving-average revenue forecast (clearly labeled as Estimate)
   const monthlyIncomeNums = monthlyTrends.rows.map((r) => Number(r.income || 0));
