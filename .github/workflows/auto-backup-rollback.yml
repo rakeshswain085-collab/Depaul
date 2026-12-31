@@ -1,0 +1,36 @@
+name: Daily Automated Backup & Health Check
+
+on:
+  schedule:
+    # Runs daily at 02:00 UTC (07:30 AM IST)
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger checksummed private snapshot
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+          JOB_WORKER_SECRET: ${{ secrets.JOB_WORKER_SECRET }}
+        run: |
+          if [ -z "$APP_BASE_URL" ] || [ -z "$JOB_WORKER_SECRET" ]; then
+            echo "Skipping backup trigger: configure APP_BASE_URL and JOB_WORKER_SECRET in GitHub Actions secrets."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            -X POST "$APP_BASE_URL/api/v1/system/backups" \
+            -H "Authorization: Bearer $JOB_WORKER_SECRET" \
+            -H "Content-Type: application/json" \
+            -d '{"action":"create","label":"daily-github-cron-backup"}'
+
+      - name: Post-backup scaling & DB health check
+        env:
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+        run: |
+          if [ -z "$APP_BASE_URL" ]; then
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error "$APP_BASE_URL/api/health/supabase"
+          curl --fail-with-body --silent --show-error "$APP_BASE_URL/api/health/scaling"
