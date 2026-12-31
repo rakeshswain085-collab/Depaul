@@ -294,11 +294,15 @@ export function TransactionsView({
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
-                    Loading authorized records...
-                  </td>
-                </tr>
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <tr key={`sk-${idx}`} className="animate-pulse">
+                    {Array.from({ length: 9 }).map((__, c) => (
+                      <td key={c} className="px-3 py-3">
+                        <div className="h-3.5 rounded bg-slate-100 dark:bg-slate-800" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
