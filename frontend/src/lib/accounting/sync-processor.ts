@@ -185,24 +185,31 @@ export async function upsertFinancialYears(
   companyId: string,
   years: IncomingFinancialYear[],
 ): Promise<number> {
-  let count = 0;
-  for (const fy of years) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(fy.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(fy.endDate)) {
-      continue;
-    }
-    const label = fy.label.trim().slice(0, 40) || `FY ${fy.startDate.slice(0, 4)}-${fy.endDate.slice(2, 4)}`;
-    await query(
-      `insert into accounting_financial_years (company_id, label, start_date, end_date, is_current)
-       values ($1, $2, $3::date, $4::date, $5)
-       on conflict (company_id, start_date, end_date) do update set
-         label = excluded.label,
-         is_current = excluded.is_current,
-         updated_at = now()`,
-      [companyId, label, fy.startDate, fy.endDate, Boolean(fy.isCurrent)],
-    );
-    count += 1;
-  }
-  return count;
+  const valid = years.filter(
+    (fy) => /^\d{4}-\d{2}-\d{2}$/.test(fy.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(fy.endDate),
+  );
+  if (valid.length === 0) return 0;
+
+  const labels = valid.map(
+    (fy) => fy.label.trim().slice(0, 40) || `FY ${fy.startDate.slice(0, 4)}-${fy.endDate.slice(2, 4)}`,
+  );
+  const startDates = valid.map((fy) => fy.startDate);
+  const endDates = valid.map((fy) => fy.endDate);
+  const isCurrentFlags = valid.map((fy) => Boolean(fy.isCurrent));
+
+  // Single bulk upsert instead of N round-trips
+  await query(
+    `insert into accounting_financial_years (company_id, label, start_date, end_date, is_current)
+     select $1, u.label, u.start_date::date, u.end_date::date, u.is_current
+     from unnest($2::text[], $3::text[], $4::text[], $5::boolean[])
+       as u(label, start_date, end_date, is_current)
+     on conflict (company_id, start_date, end_date) do update set
+       label = excluded.label,
+       is_current = excluded.is_current,
+       updated_at = now()`,
+    [companyId, labels, startDates, endDates, isCurrentFlags],
+  );
+  return valid.length;
 }
 
 export async function upsertCompany(
@@ -301,16 +308,38 @@ export async function syncGroupsAndLedgers(params: {
   let ledgersSynced = 0;
   let maxAlterId = 0;
 
-  for (const g of params.groups ?? []) {
-    const primaryType = inferPrimaryGroupType(g.name, g.parentGroupName ?? "");
-    const alterId = Number(g.tallyAlterId ?? 0);
-    if (alterId > maxAlterId) maxAlterId = alterId;
+  const groups = params.groups ?? [];
+  if (groups.length > 0) {
+    const guids: string[] = [];
+    const masterIds: string[] = [];
+    const alterIds: number[] = [];
+    const names: string[] = [];
+    const parents: string[] = [];
+    const primaryTypes: string[] = [];
+    const isRevenues: boolean[] = [];
 
+    for (const g of groups) {
+      const alterId = Number(g.tallyAlterId ?? 0);
+      if (alterId > maxAlterId) maxAlterId = alterId;
+      guids.push(g.tallyGuid);
+      masterIds.push(g.tallyMasterId ?? "");
+      alterIds.push(alterId);
+      names.push(g.name.slice(0, 200));
+      parents.push(g.parentGroupName ?? "");
+      primaryTypes.push(inferPrimaryGroupType(g.name, g.parentGroupName ?? ""));
+      isRevenues.push(Boolean(g.isRevenue));
+    }
+
+    // Single bulk upsert for all accounting groups (eliminates N+1)
     await query(
       `insert into accounting_groups (
         company_id, tally_guid, tally_master_id, tally_alter_id, name,
         parent_group_name, primary_group_type, is_revenue, synced_at, updated_at
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,now(),now())
+      )
+      select $1, u.tally_guid, u.tally_master_id, u.tally_alter_id, u.name,
+             u.parent_group_name, u.primary_group_type, u.is_revenue, now(), now()
+      from unnest($2::text[], $3::text[], $4::bigint[], $5::text[], $6::text[], $7::text[], $8::boolean[])
+        as u(tally_guid, tally_master_id, tally_alter_id, name, parent_group_name, primary_group_type, is_revenue)
       on conflict (company_id, tally_guid) do update set
         tally_master_id = excluded.tally_master_id,
         tally_alter_id = greatest(accounting_groups.tally_alter_id, excluded.tally_alter_id),
@@ -320,31 +349,60 @@ export async function syncGroupsAndLedgers(params: {
         is_revenue = excluded.is_revenue,
         synced_at = now(),
         updated_at = now()`,
-      [
-        params.companyId,
-        g.tallyGuid,
-        g.tallyMasterId ?? "",
-        alterId,
-        g.name.slice(0, 200),
-        g.parentGroupName ?? "",
-        primaryType,
-        Boolean(g.isRevenue),
-      ],
+      [params.companyId, guids, masterIds, alterIds, names, parents, primaryTypes, isRevenues],
     );
-    groupsSynced += 1;
+    groupsSynced = groups.length;
   }
 
-  for (const l of params.ledgers ?? []) {
-    const alterId = Number(l.tallyAlterId ?? 0);
-    if (alterId > maxAlterId) maxAlterId = alterId;
-    const ledgerType = inferLedgerType(l.name, l.parentGroupName ?? "");
+  const ledgers = params.ledgers ?? [];
+  if (ledgers.length > 0) {
+    const guids: string[] = [];
+    const masterIds: string[] = [];
+    const alterIds: number[] = [];
+    const names: string[] = [];
+    const aliases: string[] = [];
+    const parents: string[] = [];
+    const ledgerTypes: string[] = [];
+    const openingBalances: string[] = [];
+    const closingBalances: string[] = [];
+    const bankAccs: string[] = [];
+    const ifscs: string[] = [];
+    const isDeleteds: boolean[] = [];
 
+    for (const l of ledgers) {
+      const alterId = Number(l.tallyAlterId ?? 0);
+      if (alterId > maxAlterId) maxAlterId = alterId;
+      guids.push(l.tallyGuid);
+      masterIds.push(l.tallyMasterId ?? "");
+      alterIds.push(alterId);
+      names.push(l.name.slice(0, 250));
+      aliases.push(l.alias ?? "");
+      parents.push(l.parentGroupName ?? "");
+      ledgerTypes.push(inferLedgerType(l.name, l.parentGroupName ?? ""));
+      openingBalances.push(toDecimalString(l.openingBalance));
+      closingBalances.push(toDecimalString(l.closingBalance));
+      bankAccs.push(l.bankAccountNoMasked ?? "");
+      ifscs.push(l.ifscCode ?? "");
+      isDeleteds.push(Boolean(l.isDeleted));
+    }
+
+    // Single bulk upsert for all ledgers (eliminates N+1)
     await query(
       `insert into accounting_ledgers (
         company_id, tally_guid, tally_master_id, tally_alter_id, name, alias,
         parent_group_name, ledger_type, opening_balance, closing_balance,
         bank_account_no_masked, ifsc_code, is_deleted_in_tally, synced_at, updated_at
-      ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,now(),now())
+      )
+      select $1, u.tally_guid, u.tally_master_id, u.tally_alter_id, u.name, u.alias,
+             u.parent_group_name, u.ledger_type, u.opening_balance::numeric(18,2), u.closing_balance::numeric(18,2),
+             u.bank_account_no_masked, u.ifsc_code, u.is_deleted_in_tally, now(), now()
+      from unnest(
+        $2::text[], $3::text[], $4::bigint[], $5::text[], $6::text[], $7::text[],
+        $8::text[], $9::text[], $10::text[], $11::text[], $12::text[], $13::boolean[]
+      ) as u(
+        tally_guid, tally_master_id, tally_alter_id, name, alias, parent_group_name,
+        ledger_type, opening_balance, closing_balance, bank_account_no_masked, ifsc_code, is_deleted_in_tally
+      )
       on conflict (company_id, tally_guid) do update set
         tally_master_id = excluded.tally_master_id,
         tally_alter_id = greatest(accounting_ledgers.tally_alter_id, excluded.tally_alter_id),
@@ -361,21 +419,21 @@ export async function syncGroupsAndLedgers(params: {
         updated_at = now()`,
       [
         params.companyId,
-        l.tallyGuid,
-        l.tallyMasterId ?? "",
-        alterId,
-        l.name.slice(0, 250),
-        l.alias ?? "",
-        l.parentGroupName ?? "",
-        ledgerType,
-        toDecimalString(l.openingBalance),
-        toDecimalString(l.closingBalance),
-        l.bankAccountNoMasked ?? "",
-        l.ifscCode ?? "",
-        Boolean(l.isDeleted),
+        guids,
+        masterIds,
+        alterIds,
+        names,
+        aliases,
+        parents,
+        ledgerTypes,
+        openingBalances,
+        closingBalances,
+        bankAccs,
+        ifscs,
+        isDeleteds,
       ],
     );
-    ledgersSynced += 1;
+    ledgersSynced = ledgers.length;
   }
 
   if (maxAlterId > 0) {
@@ -425,15 +483,42 @@ export async function syncVouchersBatch(params: {
   }>(`select large_transaction_threshold, duplicate_detection_window_minutes from accounting_settings where id='default'`);
   const largeThreshold = Number(settingsRes.rows[0]?.large_transaction_threshold ?? 25000);
 
-  // Load configurable ledger-to-category mappings (gracefully falls back if migration 015 not applied)
-  const customMappingsRes = await query<LedgerCategoryMapping>(
-    `select ledger_name_pattern, match_type, target_category, priority
-     from accounting_ledger_category_mappings
-     where is_active and (company_id is null or company_id = $1)
-     order by case when company_id = $1 then 0 else 1 end, priority asc`,
-    [params.companyId],
-  ).catch(() => ({ rows: [] as LedgerCategoryMapping[] }));
+  // Load configurable ledger mappings, financial years & verified student mappings ONCE (eliminates N+1 inside voucher loop)
+  const [customMappingsRes, fyListRes, studentMapRes] = await Promise.all([
+    query<LedgerCategoryMapping>(
+      `select ledger_name_pattern, match_type, target_category, priority
+       from accounting_ledger_category_mappings
+       where is_active and (company_id is null or company_id = $1)
+       order by case when company_id = $1 then 0 else 1 end, priority asc`,
+      [params.companyId],
+    ).catch(() => ({ rows: [] as LedgerCategoryMapping[] })),
+    query<{ id: string; start_date: string; end_date: string }>(
+      `select id, start_date::text, end_date::text
+       from accounting_financial_years
+       where company_id = $1`,
+      [params.companyId],
+    ),
+    query<{
+      tally_ledger_name: string;
+      student_id: string;
+      admission_number: string;
+      student_name: string;
+      class_name: string;
+      section: string;
+    }>(
+      `select m.tally_ledger_name, m.student_id, m.admission_number,
+              s.name as student_name, s.class_name, s.section
+       from student_ledger_mappings m
+       join students s on s.id = m.student_id
+       where m.company_id = $1 and m.verification_status = 'verified'`,
+      [params.companyId],
+    ),
+  ]);
   const customMappings = customMappingsRes.rows;
+  const financialYearsList = fyListRes.rows;
+  const studentMappingByLedger = new Map(
+    studentMapRes.rows.map((r) => [r.tally_ledger_name.toLowerCase(), r]),
+  );
 
   for (const v of params.vouchers) {
     const client = await db.connect();
@@ -495,13 +580,10 @@ export async function syncVouchersBatch(params: {
         continue;
       }
 
-      const fyRes = await client.query<{ id: string }>(
-        `select id from accounting_financial_years
-         where company_id = $1 and start_date <= $2::date and end_date >= $2::date
-         limit 1`,
-        [params.companyId, v.voucherDate],
-      );
-      const financialYearId = fyRes.rows[0]?.id ?? null;
+      const financialYearId =
+        financialYearsList.find(
+          (fy) => fy.start_date <= v.voucherDate && fy.end_date >= v.voucherDate,
+        )?.id ?? null;
 
       const paymentMethod = normalizePaymentMethod(v.paymentMethod, entries);
       let voucherId: string;
@@ -627,26 +709,31 @@ export async function syncVouchersBatch(params: {
         ],
       );
 
-      // Insert entries
-      for (let i = 0; i < entries.length; i += 1) {
-        const e = entries[i];
+      // Bulk insert all voucher entry lines in 1 single query (eliminates N+1 per line)
+      if (entries.length > 0) {
         await client.query(
           `insert into accounting_voucher_entries (
             voucher_id, company_id, line_no, ledger_name, entry_type, amount,
             bill_reference, cost_center, payment_instrument_no, payment_instrument_date, bank_name
-          ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11)`,
+          )
+          select $1, $2, u.line_no, u.ledger_name, u.entry_type, u.amount::numeric(18,2),
+                 u.bill_reference, u.cost_center, u.payment_instrument_no, nullif(u.payment_instrument_date,'')::date, u.bank_name
+          from unnest(
+            $3::int[], $4::text[], $5::text[], $6::text[],
+            $7::text[], $8::text[], $9::text[], $10::text[], $11::text[]
+          ) as u(line_no, ledger_name, entry_type, amount, bill_reference, cost_center, payment_instrument_no, payment_instrument_date, bank_name)`,
           [
             voucherId,
             params.companyId,
-            i + 1,
-            e.ledgerName,
-            e.entryType,
-            toDecimalString(Math.abs(Number(e.amount || 0))),
-            e.billReference ?? "",
-            e.costCenter ?? "",
-            e.paymentInstrumentNo ?? "",
-            e.paymentInstrumentDate ?? null,
-            e.bankName ?? "",
+            entries.map((_, idx) => idx + 1),
+            entries.map((e) => e.ledgerName),
+            entries.map((e) => e.entryType),
+            entries.map((e) => toDecimalString(Math.abs(Number(e.amount || 0)))),
+            entries.map((e) => e.billReference ?? ""),
+            entries.map((e) => e.costCenter ?? ""),
+            entries.map((e) => e.paymentInstrumentNo ?? ""),
+            entries.map((e) => e.paymentInstrumentDate ?? ""),
+            entries.map((e) => e.bankName ?? ""),
           ],
         );
       }
@@ -662,25 +749,10 @@ export async function syncVouchersBatch(params: {
         entries[0]?.ledgerName ||
         "";
 
-      // Verified student mapping lookup (never auto-create students from Tally ledgers!)
-      const mapRes = primaryLedger
-        ? await client.query<{
-            student_id: string;
-            admission_number: string;
-            student_name: string;
-            class_name: string;
-            section: string;
-          }>(
-            `select m.student_id, m.admission_number, s.name as student_name, s.class_name, s.section
-             from student_ledger_mappings m
-             join students s on s.id = m.student_id
-             where m.company_id = $1 and lower(m.tally_ledger_name) = lower($2)
-               and m.verification_status = 'verified'
-             limit 1`,
-            [params.companyId, primaryLedger],
-          )
-        : { rows: [] };
-      const mappedStudent = mapRes.rows[0] ?? null;
+      // Verified student mapping lookup from pre-loaded Map (never auto-create students from Tally ledgers!)
+      const mappedStudent = primaryLedger
+        ? studentMappingByLedger.get(primaryLedger.toLowerCase()) ?? null
+        : null;
 
       // Anomaly flags (read-only flags, never modifies accounting amounts!)
       const anomalyFlags: string[] = [];
